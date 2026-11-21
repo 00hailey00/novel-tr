@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      1.9.6
+// @version      1.9.7
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1498,8 +1498,8 @@
     if (limit !== 0) startTranslate(ch, null, null, limit);
     return ch;
   }
-  async function prefetch(url, limit, asNext) {
-    if (asNext && chapters.some(function (c) { return ckey(c.ch.url) === ckey(url) || (c.ch.toc && ckey(c.ch.toc) === ckey(url)); }))
+  async function prefetch(url, limit, asNext, force) {
+    if (asNext && !force && chapters.some(function (c) { return ckey(c.ch.url) === ckey(url) || (c.ch.toc && ckey(c.ch.toc) === ckey(url)); }))
       return { err: new Error('\ub9c8\uc9c0\ub9c9 \ud654\uc778 \uac83 \uac19\uc544\uc694'), last: true }; // \ub2e4\uc74c \ud654 \ub9c1\ud06c\uac00 \uc9c0\uae08 \ud654\ub098 \ubaa9\ucc28\ub97c \uac00\ub9ac\ud0b4
     try {
       var ch = null, err = null;
@@ -1526,7 +1526,7 @@
       if (!ch.next) { var g = guessUrl(url, 'next'); if (g) { ch.next = g; ch.guessed = 1; } }
       if (!ch.prev) { var gp = guessUrl(url, 'prev'); if (gp) ch.prev = gp; }
       ch.fp = fpOf(ch.lines);
-      if (asNext) { // \ub2e4\uc74c \ud654\ub85c \ubd88\ub7ec\uc628 \uacbd\uc6b0: \uc774\ubbf8 \ubcf8 \ud654\uc774\uac70\ub098 \ubaa9\ucc28 \ud398\uc774\uc9c0\uba74 '\ub9c8\uc9c0\ub9c9 \ud654'
+      if (asNext && !force) { // \ub2e4\uc74c \ud654\ub85c \ubd88\ub7ec\uc628 \uacbd\uc6b0: \uc774\ubbf8 \ubcf8 \ud654\uc774\uac70\ub098 \ubaa9\ucc28 \ud398\uc774\uc9c0\uba74 '\ub9c8\uc9c0\ub9c9 \ud654' (\uc9c1\uc811 \uace0\ub978 \ub9c1\ud06c\uba74 \uadf8\ub300\ub85c \ubbff\uc74c)
         var dup = chapters.some(function (c) { return c.fp === ch.fp || ckey(c.ch.url) === ckey(ch.url) || (c.ch.toc && ckey(c.ch.toc) === ckey(ch.url)); });
         if (!siteNotice(ch.lines) && (dup || looksLikeList(ch.lines))) return { err: new Error('\ub9c8\uc9c0\ub9c9 \ud654\uc778 \uac83 \uac19\uc544\uc694'), last: true };
       }
@@ -1685,7 +1685,12 @@
     if (appending) { tail.appendChild(el('div', 'spin', '\ub2e4\uc74c \ud654 \ubd88\ub7ec\uc624\ub294 \uc911')); return; }
     if (L.isLast) {
       tail.appendChild(el('div', null, '\ub9c8\uc9c0\ub9c9 \ud654\uae4c\uc9c0 \uc77d\uc5c8\uc5b4\uc694.'));
-      var rc = el('button', 'btn', '\uc0c8 \ud654\uac00 \uc788\ub294\uc9c0 \ub2e4\uc2dc \ud655\uc778'); rc.dataset.act = 'nextRetry'; tail.appendChild(rc); return;
+      var rc = el('button', 'btn', '\uc0c8 \ud654\uac00 \uc788\ub294\uc9c0 \ub2e4\uc2dc \ud655\uc778'); rc.dataset.act = 'nextRetry'; tail.appendChild(rc);
+      // \uc798\ubabb '\ub9c8\uc9c0\ub9c9 \ud654'\ub85c \ubcf8 \uacbd\uc6b0: \ub2e4\uc74c \ud654 \ub9c1\ud06c\ub97c \uc9c1\uc811 \uace0\ub974\uac70\ub098 \ubd99\uc5ec\ub123\uae30, \ub610\ub294 \uc6d0\ubcf8 \ud398\uc774\uc9c0\uc5d0\uc11c \uc9c1\uc811 \ud655\uc778
+      var row = el('div', 'endrow'); row.style.justifyContent = 'center'; row.style.marginTop = '10px';
+      var pk = el('button', 'btn', '\ub2e4\uc74c \ud654 \ub9c1\ud06c \uace0\ub974\uae30'); pk.dataset.act = 'pick'; pk.dataset.k = 'next'; pk.dataset.last = '1'; row.appendChild(pk);
+      var orl = el('button', 'btn', '\uc6d0\ubcf8 \ud398\uc774\uc9c0 \ubcf4\uae30'); orl.dataset.act = 'openPlain'; orl.dataset.u = L.ch.url; row.appendChild(orl);
+      tail.appendChild(row); return;
     }
     if (L.nextErr) {
       tail.appendChild(el('div', 'er', '\ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + L.nextErr));
@@ -1698,7 +1703,7 @@
     var L = lastItem();
     if (!L || !(L.done || L.skipped) || appending || !L.ch.next) return null;
     appending = true; L.nextErr = null; updateTail();
-    if (!L.nextP) L.nextP = prefetch(L.ch.next, null, true);
+    if (!L.nextP) { L.nextP = prefetch(L.ch.next, null, true, L.forceNext); L.forceNext = false; }
     var g0 = viewGen, nch = await L.nextP;
     if (g0 !== viewGen) return null; // \uadf8\uc0ac\uc774 \ub2e4\ub978 \ud654(\uc11c\uc7ac\u00b7\ubaa9\ucc28)\ub85c \ubc14\ub01c
     appending = false;
@@ -2608,6 +2613,9 @@
     if (name === 'openReal') { // \uc774 \ud0ed\uc5d0\uc11c \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc9c1\uc811 \uc5f4\uace0(\uc0ac\uc774\ud2b8 \uc2a4\ud06c\ub9bd\ud2b8\u00b7\uc778\uc99d \ud1b5\uacfc) \uac70\uae30\uc11c \ub2e4\uc2dc \ubc88\uc5ed
       location.href = String(t.dataset.u).split('#')[0] + '#nvtr' + Date.now(); return;
     }
+    if (name === 'openPlain') { // \ubc88\uc5ed \ud654\uba74 \uc5c6\uc774 \uc6d0\ubcf8 \ud398\uc774\uc9c0 \uadf8\ub300\ub85c (\uac70\uae30 \uc788\ub294 \ub2e4\uc74c \ud654 \ubc84\ud2bc\uc744 \ub204\ub978 \ub4a4 '\ubc88\uc5ed'\uc73c\ub85c \ub2e4\uc2dc \ub4e4\uc5b4\uc624\uba74 \ub428)
+      location.href = String(t.dataset.u).split('#')[0]; return;
+    }
     if (name === 'search') { openSearch(); return; }
     if (name === 'sres') { openChapter(t.dataset.u, 'search', +t.dataset.i); return; }
     if (name === 'card') { var cp = holdP; if (cp) openCard(cp); return; }
@@ -2636,11 +2644,11 @@
       toast('\uc774 \ud654\ub97c \ub2e4\uc2dc \ubc88\uc5ed\ud558\uace0 \uc788\uc5b4\uc694');
       return;
     }
-    if (name === 'pick') { openPicker(t.dataset.k, chapters[curIndex()] || lastItem()); return; }
+    if (name === 'pick') { openPicker(t.dataset.k, t.dataset.last ? lastItem() : (chapters[curIndex()] || lastItem())); return; }
     if (name === 'pickLink') {
       var k = t.dataset.k, c = pickItem.ch.links[+t.dataset.i];
       learn(k, c.t, pickItem.ch.url); pickItem.ch[k] = c.u; closeSheet();
-      if (k === 'next') { pickItem.nextP = null; pickItem.nextErr = null; toast('\uae30\uc5b5\ud588\uc5b4\uc694. \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); var nn = await appendNext(); if (nn) scrollToItem(nn); }
+      if (k === 'next') { pickItem.isLast = false; pickItem.forceNext = true; pickItem.nextP = null; pickItem.nextErr = null; toast('\uae30\uc5b5\ud588\uc5b4\uc694. \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); var nn = await appendNext(); if (nn) scrollToItem(nn); }
       else if (k === 'toc') { var L3 = libAll(); if (L3[pickItem.ch.id]) { L3[pickItem.ch.id].toc = c.u; gset('lib', L3); } toast('\uae30\uc5b5\ud588\uc5b4\uc694'); renderToc(); }
       else { toast('\uae30\uc5b5\ud588\uc5b4\uc694. \uc774\uc804 \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); act('prev', t); }
       return;
@@ -2650,7 +2658,7 @@
       try { uu = new URL(uu, pickItem.ch.url).href; } catch (e) { uu = ''; }
       if (!/^https?:/.test(uu)) { toast('\uc8fc\uc18c\ub97c \ud655\uc778\ud574 \uc8fc\uc138\uc694'); return; }
       pickItem.ch[kk] = uu; pickItem.ch.guessed = 0; closeSheet();
-      if (kk === 'next') { recordPattern(pickItem.ch.url, uu); pickItem.nextP = null; pickItem.nextErr = null; var n2 = await appendNext(); if (n2) scrollToItem(n2); }
+      if (kk === 'next') { recordPattern(pickItem.ch.url, uu); pickItem.isLast = false; pickItem.forceNext = true; pickItem.nextP = null; pickItem.nextErr = null; var n2 = await appendNext(); if (n2) scrollToItem(n2); }
       else if (kk === 'toc') { var L4 = libAll(); if (L4[pickItem.ch.id]) { L4[pickItem.ch.id].toc = uu; gset('lib', L4); } renderToc(); }
       else act('prev', t);
       return;
