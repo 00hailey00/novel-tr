@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      1.9.9
+// @version      2.0.0
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1395,8 +1395,30 @@
     p.remove(); cachePut(it.ch.url, v, it.ch.id);
     return true;
   }
+  // \uc608\uc804 \ubc84\uc804\uc774 \ub0a8\uae34 '\u3014\ubc88\uc5ed \ucc28\ub2e8 \u2014 \uc6d0\ubb38\u3015 \u2026' \ubb38\ub2e8: \uc6d0\ubb38 \ubd80\ubd84\ub9cc \ubb38\uc7a5\u00b7\uad6c\uc808\ub85c \ucabc\uac1c \ub2e4\uc2dc \ubc88\uc5ed\ud574\uc11c \ubc14\uafd4 \ub123\uc74c
+  var BLKL = /^\u3014\ubc88\uc5ed\s*\ucc28\ub2e8[^\u3015]*\u3015\s*/;
+  async function fixBlocked(it) {
+    if (!it || !it.v || !it.v.lines || it._fixingBlk) return;
+    var ps = [].filter.call(it.sec.querySelectorAll('p.tr'), function (p) { return p._idx != null && BLKL.test(it.v.lines[p._idx] || ''); });
+    if (!ps.length) return;
+    it._fixingBlk = true;
+    for (var i = 0; i < ps.length; i++) {
+      var p = ps[i], src = it.v.lines[p._idx].replace(BLKL, '');
+      p.classList.add('busy');
+      try { var out = (await translateLines([src], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); if (out && out !== src) setPara(it, p, out); } catch (e) { }
+      p.classList.remove('busy');
+    }
+    it._fixingBlk = false;
+    toast('\ub9c9\ud614\ub358 \ubb38\ub2e8 ' + ps.length + '\uac1c\ub97c \ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694');
+  }
   async function retrParagraph(p) {
     var it = itemOf(p); if (!it) return;
+    if (BLKL.test(p.textContent)) { // \ub9c9\ud614\ub358 \ubb38\ub2e8\uc740 \uad50\uc815 \ub300\uc2e0 \ucabc\uac1c\uc11c \ubc88\uc5ed
+      p.classList.add('busy');
+      try { var o0 = (await translateLines([p.textContent.replace(BLKL, '')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); (p._hist = p._hist || []).push(p.textContent); setPara(it, p, o0); toast('\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694'); }
+      catch (e) { toast('\ub2e4\uc2dc \ubc88\uc5ed\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + e.message.slice(0, 60)); }
+      p.classList.remove('busy'); return;
+    }
     var srcLines = (p._grp >= 0 && it.chunks && it.chunks[p._grp]) || it.ch.lines;
     var C = cfg() || {};
     var sys = '\ub108\ub294 \uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. \uc8fc\uc5b4\uc9c4 \uc6d0\ubb38 \uc77c\ubd80\uc640 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \ubb38\ub2e8 \ud558\ub098\ub97c \ubcf4\uace0, \uadf8 \ubb38\ub2e8\uc5d0 \ud574\ub2f9\ud558\ub294 \uc6d0\ubb38 \ubd80\ubd84\uc744 \ucc3e\uc544 \ub354 \uc815\ud655\ud558\uace0 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ub2e4\uc2dc \ubc88\uc5ed\ud55c\ub2e4. \ub2e4\uc2dc \ubc88\uc5ed\ud55c \ubb38\ub2e8 \ud558\ub098\ub9cc \ucd9c\ub825\ud558\uace0 \uc124\uba85\uc740 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
@@ -1701,6 +1723,7 @@
         var ch0 = false; item.pendEd.forEach(function (e) { if (e.p.isConnected && e.p._idx != null && v.lines[e.p._idx] != null) { v.lines[e.p._idx] = e.text; ch0 = true; } });
         item.pendEd = null; if (ch0) cachePut(ch.url, v, ch.id);
       }
+      fixBlocked(item); // \uc608\uc804 \ubc84\uc804\uc5d0\uc11c '\ubc88\uc5ed \ucc28\ub2e8'\uc73c\ub85c \ub0a8\uc740 \ubb38\ub2e8\uc740 \uc798\uac8c \ub098\ub220 \ub2e4\uc2dc \ubc88\uc5ed
       meta.remove();
       var row = el('div', 'endrow'), rt = el('button', 'mini'); rt.innerHTML = I.redo + '\uc774 \ud654 \ub2e4\uc2dc \ubc88\uc5ed'; rt.dataset.act = 'retrans'; rt._item = item;
       var fn = el('button', 'mini'); fn.innerHTML = I.user + '\uc778\ubb3c \uc774\ub984 \uad50\uc815'; fn.dataset.act = 'fixNames'; fn._item = item;
