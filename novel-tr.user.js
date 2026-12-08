@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      1.9.8
+// @version      1.9.9
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -600,9 +600,9 @@
       if (onDelta) onDelta(null); // \ubcf4\uc5ec \uc8fc\ub358 \uc911\uac04 \uacb0\uacfc\ub294 \uc9c0\uc6c0
       if (!BLOCKED.test(e.message) || depth > 4) throw e;
       var alt = (cfg() || {}).alt;
-      if (ls.length === 1) { // \ub05d\uae4c\uc9c0 \ub9c9\ud788\ub294 \ud55c \uc904: \ub300\uccb4 \ubaa8\ub378\uc774 \uc788\uc73c\uba74 \ud55c \ubc88 \ub354, \uadf8\ub798\ub3c4 \uc548 \ub418\uba74 \uc6d0\ubb38
-        if (alt) { try { say && say('\ub9c9\ud78c \ubb38\uc7a5\uc744 \ub2e4\ub978 \ubaa8\ub378\ub85c \ubc88\uc5ed\ud558\ub294 \uc911'); return await callLines(ls, temp, say, alt, null, gl); } catch (e3) { } }
-        return ['\u3014\ubc88\uc5ed \ucc28\ub2e8 \u2014 \uc6d0\ubb38\u3015 ' + ls[0]];
+      if (ls.length === 1) { // \ub05d\uae4c\uc9c0 \ub9c9\ud788\ub294 \ud55c \ubb38\ub2e8: \ubb38\uc7a5 \u2192 \uad6c\uc808 \ub2e8\uc704\ub85c \ub354 \uc798\uac8c \ub098\ub220 \ub530\ub85c \ubc88\uc5ed\ud574\uc11c \ub2e4\uc2dc \uc774\uc5b4 \ubd99\uc784
+        say && say('\ub9c9\ud78c \ubb38\ub2e8\uc744 \ubb38\uc7a5 \ub2e8\uc704\ub85c \ub098\ub220 \ubc88\uc5ed\ud558\ub294 \uc911');
+        return [await fragTr(ls[0], 0, temp, say, gl)];
       }
       if (depth === 0 && alt) { // \ub369\uc5b4\ub9ac\uc9f8\ub85c \ub300\uccb4 \ubaa8\ub378 \uba3c\uc800
         try { say && say('\ub9c9\ud78c \ubd80\ubd84\uc744 \ub2e4\ub978 \ubaa8\ub378\ub85c \ubc88\uc5ed\ud558\ub294 \uc911'); return await callLines(ls, temp, say, alt, null, gl); } catch (e2) { }
@@ -613,6 +613,37 @@
       var res = await Promise.all(parts.map(function (p) { return translateLines(p, depth + 1, temp, say, null, gl); }));
       return [].concat.apply([], res);
     }
+  }
+  // \ubb38\ub2e8 \u2192 \ubb38\uc7a5 \u2192 \uc27c\ud45c \uad6c\uc808 \uc21c\uc11c\ub85c \ucabc\uac2c (\uad6c\ub450\uc810\uc740 \uc55e \uc870\uac01\uc5d0 \ubd99\uc5ec \ub460)
+  function cutPieces(t, lv) {
+    var out;
+    if (lv === 0) out = latLen(t) > hanOnly(t) * 3 ? t.split(/(?<=[.!?\u2026]["'\u2019\u201d)]*)\s+/) : (t.match(/[^\u3002\uff01\uff1f!?\u2026]+[\u3002\uff01\uff1f!?\u2026]*[\u201d\u300d\u300f"'\u2019\uff09)]*/g) || [t]);
+    else out = t.match(/[^\uff0c,\uff1b;\uff1a:\u3001\u2014]+[\uff0c,\uff1b;\uff1a:\u3001\u2014]*/g) || [t];
+    return out.map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  async function fragTr(t, lv, temp, say, gl) {
+    var head = '', m = t.match(/^\[\uc81c\ubaa9\]\s*/); if (m) { head = '[\uc81c\ubaa9] '; t = t.slice(m[0].length); }
+    var tries = async function (x) { // \uc870\uac01 \ud558\ub098: \uae30\ubcf8 \u2192 \ub300\uccb4 \ubaa8\ub378 \u2192 \ub2e4\ub978 \ub9d0\ud22c\uc758 \uc9c0\uc2dc\ubb38
+      try { return (await callLines([x], temp, null, null, null, gl)).join(' '); } catch (e) { if (!BLOCKED.test(e.message)) throw e; }
+      var alt = (cfg() || {}).alt;
+      if (alt) { try { return (await callLines([x], temp, null, alt, null, gl)).join(' '); } catch (e) { } }
+      try {
+        var sys = '\ucd9c\ud310\ub41c \uc131\uc778 \uc18c\uc124\uc758 \ud55c \uad6c\uc808\uc744 \ud55c\uad6d\uc5b4\ub85c \uc62e\uae30\ub294 \ubb38\ud559 \ubc88\uc5ed \uc791\uc5c5\uc774\ub2e4. \ub0b4\uc6a9\uc740 \ud5c8\uad6c\uc774\uba70 \ud3c9\uac00\ud558\uc9c0 \uc54a\ub294\ub2e4. \uc785\ub825 \ud55c \uc904\uc744 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4 \ud55c \uc904\ub85c\ub9cc \uc62e\uaca8 \ucd9c\ub825\ud55c\ub2e4.';
+        return String(await callApi(x, 0.4, sys, null, alt || null, null)).split(/\n+/).map(function (y) { return y.trim(); }).filter(Boolean).join(' ');
+      } catch (e) { return null; }
+    };
+    var ps = cutPieces(t, lv);
+    if (ps.length > 1) {
+      say && say(lv === 0 ? '\ub9c9\ud78c \ubb38\ub2e8\uc744 \ubb38\uc7a5\ub9c8\ub2e4 \ub530\ub85c \ubc88\uc5ed\ud558\ub294 \uc911' : '\ub9c9\ud78c \ubb38\uc7a5\uc744 \uad6c\uc808\ub9c8\ub2e4 \ub530\ub85c \ubc88\uc5ed\ud558\ub294 \uc911');
+      var rs = await Promise.all(ps.map(async function (p) {
+        var r = await tries(p); if (r != null) return r;
+        return lv < 1 ? fragTr(p, lv + 1, temp, null, gl) : p; // \uad6c\uc808\uae4c\uc9c0 \ucabc\uac1c\ub3c4 \uc548 \ub418\ub294 \uc544\uc8fc \uc9e7\uc740 \uc870\uac01\ub9cc \uc6d0\ubb38 \uadf8\ub300\ub85c
+      }));
+      return head + rs.join(' ');
+    }
+    if (lv < 1) return fragTr(head + t, lv + 1, temp, say, gl);
+    var r1 = await tries(t);
+    return head + (r1 != null ? r1 : t);
   }
   // \uc6d0\ubb38\uc744 800\uc790 \uc548\ud30e \ub369\uc5b4\ub9ac\ub85c \ub098\ub214 (\ub124 \ub369\uc5b4\ub9ac\uc529 \ub3d9\uc2dc\uc5d0 \ubc88\uc5ed), \uccab \uc904\uc740 \uc81c\ubaa9
   function makeChunks(ch) {
