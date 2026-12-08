@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.1
+// @version      2.0.2
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -544,6 +544,16 @@
   var BLOCKED = /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|OTHER|MAX_TOKENS|\ubc88\uc5ed \uacb0\uacfc \uc5c6\uc74c/i;
   // \ubaa8\ub378\uc774 \ubc88\uc5ed \ub300\uc2e0 \uac70\uc808 \ubb38\uc7a5\uc744 \ub3cc\ub824\uc900 \uacbd\uc6b0 (\uc18c\uc124 \uc18d \ub300\uc0ac '\uc8c4\uc1a1\ud569\ub2c8\ub2e4'\uc640 \ud5f7\uac08\ub9ac\uc9c0 \uc54a\uac8c \ud45c\ud604\uc744 \uc881\uac8c)
   var REFUSE = /(\ubc88\uc5ed|\uc694\uccad)[^.\n]{0,30}(\uc218\s*\uc5c6|\uc5b4\ub835|\ubd88\uac00|\ub4dc\ub9b4\s*\uc218\s*\uc5c6)|\uc815\ucc45|\uac00\uc774\ub4dc\ub77c\uc778|\uc548\uc804\s*\uae30\uc900|I\s*can(?:not|'t)\s*(help|assist|translate|provide|comply)|I'?m\s*(sorry|unable)|as an ai/i;
+  // \ubc88\uc5ed\ubb38\uc5d0 \uc11e\uc778 \uac70\uc808\u00b7\uacbd\uace0 \ubb38\uc7a5\uacfc \ub0a8\uc740 \uc911\uad6d\uc5b4 \uc6d0\ubb38 \uc870\uac01\uc744 \uac77\uc5b4\ub0c4 (\ub300\uc0ac \uc18d '\uc8c4\uc1a1\ud569\ub2c8\ub2e4' \uac19\uc740 \uac74 \uac74\ub4dc\ub9ac\uc9c0 \uc54a\uac8c \ubc88\uc5ed\u00b7\uc815\ucc45 \uad00\ub828 \ub9d0\uc774 \uc788\uc744 \ub54c\ub9cc)
+  var WARN = /(\ubc88\uc5ed|\ucd9c\ub825|\uc81c\uacf5|\uc0dd\uc131|\uc791\uc131)(\uc744|\ub97c)?\s*(\ud574\s*)?(\ud560|\ub4dc\ub9b4|\ud558\uae30|\ud574 \ub4dc\ub9b4)\s*\uc218\s*(\uac00\s*)?\uc5c6|\ubc88\uc5ed(\ud558\uc9c0\s*\uc54a|\uc744\s*\uc0dd\ub7b5|\uc5d0\uc11c\s*\uc81c\uc678|\uc774\s*\ubd88\uac00|\ud558\uae30\s*\uc5b4\ub835|\uc774\s*\uc5b4\ub835)|(\ucf58\ud150\uce20|\uc548\uc804)\s*(\uc815\ucc45|\uae30\uc900|\uc9c0\uce68)|(\uc815\ucc45|\uac00\uc774\ub4dc\ub77c\uc778)(\uc5d0|\uc0c1|\uc73c\ub85c|\uc744)\s*(\ub530\ub77c|\uc704\ubc18|\uc5b4\uae0b)|\ubd80\uc801\uc808\ud55c\s*(\ub0b4\uc6a9|\ud45c\ud604|\uc694\uccad)|\ubbfc\uac10\ud55c\s*\ub0b4\uc6a9(\uc774|\uc744)\s*\ud3ec\ud568|\u3014\ubc88\uc5ed\s*\ucc28\ub2e8[^\u3015]*\u3015|[(\[]\s*(\ubc88\uc5ed\s*)?(\uc0dd\ub7b5|\ucc28\ub2e8|\uc0ad\uc81c)(\ub428)?\s*[)\]]|I\s*(can(no|['\u2019])t|am\s+unable|['\u2019]m\s+(sorry|unable))|cannot\s+(assist|translate|help)|as\s+an\s+AI/i;
+  var HANRUN = /[\u201c"\u300c\u300e]?[\u3400-\u9fff][\u3400-\u9fff\u3000-\u303f\uff01-\uff0f\uff1a-\uff1f\u2026\u2014\u00b7]*[\u3400-\u9fff\u3002\uff01\uff1f\uff0c\u3001\u2026][\u201d"\u300d\u300f]?/g;
+  function scrub(l) {
+    var t = String(l || '');
+    if (WARN.test(t)) t = t.split(/(?<=[.!?\u3002\u2026\u300d"\u201d)\]])\s+/).filter(function (x) { return !WARN.test(x); }).join(' ').replace(WARN, '');
+    t = t.replace(HANRUN, ' ').replace(/[(\uff08\[]\s*[)\uff09\]]/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?\u2026])/g, '$1').trim();
+    return /[^\s\p{P}\p{S}]/u.test(t) ? t : '';
+  }
+  function scrubAll(ls) { return ls.map(scrub).filter(Boolean); }
   function looksRefusal(out, src) {
     var o = out.join(' '), sl = src.join('').length;
     if (!REFUSE.test(o)) return false;
@@ -591,7 +601,9 @@
       out = cleanOutput(out);
       if (!out.length) throw new Error('\ubc88\uc5ed \uacb0\uacfc \uc5c6\uc74c (\uc124\uba85\ub9cc \ub098\uc634)');
     }
-    return out;
+    var sc = scrubAll(out);
+    if (!sc.length && out.length) throw new Error('\ubc88\uc5ed \uacb0\uacfc \uc5c6\uc74c (\uac70\uc808 \ubb38\uad6c\ub9cc \ub098\uc634)'); // \uacbd\uace0\ubb38\ubfd0\uc774\uba74 \ub9c9\ud78c \uac83\uc73c\ub85c \ubcf4\uace0 \ucabc\uac1c\uc11c \ub2e4\uc2dc
+    return sc;
   }
   async function translateLines(ls, depth, temp, say, onDelta, gl) {
     try {
@@ -632,7 +644,7 @@
     async function one(x, model, sys) {
       for (var k = 0; k < 2; k++) {
         try {
-          if (sys) return String(await callApi(x, 0.4, sys, null, model || null, null)).split(/\n+/).map(function (y) { return y.trim(); }).filter(Boolean).join(' ') || null;
+          if (sys) return scrubAll(String(await callApi(x, 0.4, sys, null, model || null, null)).split(/\n+/)).join(' ') || null;
           return (await callLines([x], temp, null, model || null, null, gl)).join(' ') || null;
         } catch (e) { if (BLOCKED.test(e.message || '')) return null; await sleep(2500 * (k + 1)); }
       }
@@ -650,15 +662,15 @@
       async function worker() { // \ud55c\uaebc\ubc88\uc5d0 \ubcf4\ub0b4\uba74 \uad6c\uae00\uc774 '\uc694\uccad\uc774 \ub108\ubb34 \ub9ce\uc74c'\uc73c\ub85c \ub9c9\uc544\uc11c \ub450 \uac1c\uc529
         while (qi < ps.length) {
           var i = qi++, p = ps[i], r = await tries(p);
-          rs[i] = r != null ? r : (lv < 2 && p.length > (latLen(p) > hanOnly(p) * 3 ? 24 : 6) ? await fragTr(p, lv + 1, temp, null, gl) : p);
+          rs[i] = r != null ? r : (lv < 2 && p.length > (latLen(p) > hanOnly(p) * 3 ? 24 : 6) ? await fragTr(p, lv + 1, temp, null, gl) : ''); // \ub05d\uae4c\uc9c0 \uc548 \ub418\ub294 \uc791\uc740 \uc870\uac01\uc740 \uc6d0\ubb38\uc744 \ub0a8\uae30\uc9c0 \uc54a\uace0 \ube8c
         }
       }
       await Promise.all([worker(), worker()]);
-      return head + rs.join(' ');
+      return head + rs.filter(Boolean).join(' ');
     }
     if (lv < 2) return fragTr(head + t, lv + 1, temp, say, gl);
     var r1 = await tries(t);
-    return head + (r1 != null ? r1 : t);
+    return head + (r1 != null ? r1 : '');
   }
   // \uc6d0\ubb38\uc744 800\uc790 \uc548\ud30e \ub369\uc5b4\ub9ac\ub85c \ub098\ub214 (\ub124 \ub369\uc5b4\ub9ac\uc529 \ub3d9\uc2dc\uc5d0 \ubc88\uc5ed), \uccab \uc904\uc740 \uc81c\ubaa9
   function makeChunks(ch) {
@@ -687,6 +699,9 @@
       (function (h0) { callApi('[\uc81c\ubaa9] ' + ch.title).then(function (o) { var t1 = (splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0] || '').trim(); if (t1 && !LOADT.test(t1)) { h0.title = t1; cachePut(ch.url, h0, ch.id); chapters.forEach(function (c) { if (ckey(c.ch.url) === ckey(ch.url)) setTitle(c, t1); }); } }).catch(function () { }); })(hit);
     }
     if (hit) hit = liftCached(ch.url, hit);
+    if (hit && hit.lines && hit.lines.some(function (l) { return !BLKL.test(l) && scrub(l) !== l; })) { // \uc608\uc804\uc5d0 \uc800\uc7a5\ub41c \ubc88\uc5ed\uc758 \uacbd\uace0\ubb38\u00b7\uc6d0\ubb38 \uc870\uac01\ub3c4 \uc815\ub9ac
+      hit.lines = hit.lines.map(function (l) { return BLKL.test(l) ? l : scrub(l); }).filter(Boolean); delete hit.parts; cachePut(ch.url, hit, ch.id);
+    }
     if (hit && hit.lines && hit.lines.length) {
       if (hit.parts && hit.parts.length === chunks.length) {
         var k = 0;
@@ -1420,18 +1435,17 @@
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], src = it.v.lines[p._idx].replace(BLKL, '');
       p.classList.add('busy');
-      try { var out = (await translateLines([src], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); if (out && out !== src) setPara(it, p, out); } catch (e) { }
+      try { var out = (await translateLines([src], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' ').trim(); if (out && out !== src) setPara(it, p, out); else if (!out) delParagraph(p); } catch (e) { }
       p.classList.remove('busy');
     }
     it._fixingBlk = false;
-    var left = ps.filter(function (p) { return hanOnly(p.textContent) > 3 || BLKL.test(p.textContent); }).length;
-    toast('\ub9c9\ud614\ub358 \ubb38\ub2e8 ' + ps.length + '\uac1c\ub97c \ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694' + (left ? ' (' + left + '\uac1c\ub294 \uc77c\ubd80\uac00 \uc6d0\ubb38\uc73c\ub85c \ub0a8\uc558\uc5b4\uc694)' : ''));
+    toast('\ub9c9\ud614\ub358 \ubb38\ub2e8 ' + ps.length + '\uac1c\ub97c \ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694');
   }
   async function retrParagraph(p) {
     var it = itemOf(p); if (!it) return;
     if (BLKL.test(p.textContent)) { // \ub9c9\ud614\ub358 \ubb38\ub2e8\uc740 \uad50\uc815 \ub300\uc2e0 \ucabc\uac1c\uc11c \ubc88\uc5ed
       p.classList.add('busy');
-      try { var o0 = (await translateLines([p.textContent.replace(BLKL, '')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); (p._hist = p._hist || []).push(p.textContent); setPara(it, p, o0); toast(hanOnly(o0) > 3 ? '\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694 (\uc77c\ubd80\ub294 \uc6d0\ubb38\uc73c\ub85c \ub0a8\uc558\uc5b4\uc694)' : '\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694'); }
+      try { var o0 = (await translateLines([p.textContent.replace(BLKL, '')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); (p._hist = p._hist || []).push(p.textContent); setPara(it, p, o0); toast('\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694'); }
       catch (e) { toast('\ub2e4\uc2dc \ubc88\uc5ed\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + e.message.slice(0, 60)); }
       p.classList.remove('busy'); return;
     }
