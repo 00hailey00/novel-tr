@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.5
+// @version      2.0.6
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -749,7 +749,10 @@
   function workId(u) { return String(u).replace(/[?#].*$/, '').replace(/[^\/]*$/, ''); }
   // \uc791\ud488 \uad6c\ubd84: \u2460 \uc791\ud488 \uc774\ub984 \u2461 \uc791\ud488(\ubaa9\ucc28) \ud398\uc774\uc9c0 \uc8fc\uc18c \u2462 \uc8fc\uc18c\uc758 \ud3f4\ub354 \u2014 \uc0ac\uc774\ud2b8\ub9c8\ub2e4 \uc8fc\uc18c \uad6c\uc870\uac00 \ub2ec\ub77c\uc11c \uc774\ub984\uc744 \uba3c\uc800 \uc500
   var SITENAME = /(\u5c0f[\u8aaa\u8aac\u8bf4]|[\u66f8\u4e66]\u57ce|[\u66f8\u4e66]\u5c4b|[\u66f8\u4e66]\u9662|[\u66f8\u4e66]\u5427|\u95b1\u8b80|\u9605\u8bfb|\u6587\u5b78|\u6587\u5b66|\u4e2d\u6587)(\u7db2|\u7f51|\u7ad9|\u57ce)?$|(\u7db2|\u7f51|\u7ad9)$|^(oop|www)\b/i;
-  function workKey(url, book, toc) {
+  // \ud569\uce5c \uc791\ud488: \uc608\uc804 \uc791\ud488 \ud0a4\ub85c \ub4e4\uc5b4\uc624\uba74 \ud569\uce5c \ucabd \ud0a4\ub85c (walias: {\uc608\uc804 \ud0a4: \uc0c8 \ud0a4})
+  function aliasOf(k) { var A = gget('walias', {}) || {}, n = 0; while (A[k] && n++ < 10) k = A[k]; return k; }
+  function workKey(url, book, toc) { return aliasOf(workKey0(url, book, toc)); }
+  function workKey0(url, book, toc) {
     var host = String(url).replace(/^https?:\/\/(www\.)?/i, '').replace(/\/.*$/, '');
     if (book && !SITENAME.test(book)) return host + '|b:' + book.replace(/\s+/g, '');
     if (toc) return host + '|t:' + ckey(toc).replace(/^https?:\/\/[^\/]+/, '');
@@ -2036,8 +2039,38 @@
       '<div class="urlrow"><input class="url tagin" type="text" maxlength="12" placeholder="\ud0dc\uadf8 \uc774\ub984 (\uc608: \uc644\uacb0, \ud68c\uadc0, \uc7ac\ubc0c\uc74c)"><button class="go" data-act="tagAdd" data-id="' + esc(id) + '">\ucd94\uac00</button></div>' +
       '<button class="wide" data-act="namesOpen" data-id="' + esc(id) + '">' + I.user + '\uc778\ubb3c \uc774\ub984 ' + Object.keys(w.names || {}).length + '\uac1c</button>' +
       '<button class="wide" data-act="export" data-id="' + esc(id) + '">' + I.dl + '\ubc88\uc5ed\ub41c \ud654 TXT\ub85c \uc800\uc7a5</button>' +
+      (Object.keys(libAll()).filter(function (k) { return k !== '__v2' && k !== id && libAll()[k] && libAll()[k].last; }).length ? '<button class="wide" data-act="mergePick" data-id="' + esc(id) + '">' + I.toc + '\uac19\uc740 \uc791\ud488\uacfc \ud569\uce58\uae30</button>' : '') +
       '<button class="wide danger" data-act="libDelAsk" data-id="' + esc(id) + '">' + I.x + '\uc11c\uc7ac\uc5d0\uc11c \uc9c0\uc6b0\uae30 (\ubc88\uc5ed\ub3c4 \ud568\uaed8)</button>';
     pn.innerHTML = h; pn.scrollTop = 0; showSheet();
+  }
+  // \uac19\uc740 \uc791\ud488\uc774 \uc11c\uc7ac\uc5d0 \uc5ec\ub7ec \uce78\uc73c\ub85c \ub4e4\uc5b4\uac04 \uacbd\uc6b0: \uc774 \uce78\uc744 \uace0\ub978 \uce78\uc5d0 \ud569\uce68 (\ubc88\uc5ed\u00b7\uc77d\uc740 \ud654\u00b7\uc774\ub984\ud45c\u00b7\ud0dc\uadf8\ub97c \uc62e\uae30\uace0 \uc774 \uce78\uc740 \uc5c6\uc570)
+  function openMerge(id) {
+    var L = libAll(), w = L[id]; if (!w) return;
+    var host = w.last ? hostOf(w.last.url) : '', nm = bookName(w);
+    var ks = Object.keys(L).filter(function (k) { return k !== '__v2' && k !== id && L[k] && L[k].last; });
+    ks.sort(function (a, b) { // \uac19\uc740 \uc0ac\uc774\ud2b8, \ube44\uc2b7\ud55c \uc774\ub984, \ucd5c\uadfc \uc21c
+      function sc(k) { var x = L[k]; return (x.last && hostOf(x.last.url) === host ? 2 : 0) + (x.toc && x.toc === w.toc ? 2 : 0) + (bookName(x) === nm ? 1 : 0); }
+      return sc(b) - sc(a) || (L[b].ts || 0) - (L[a].ts || 0);
+    });
+    pn.dataset.mode = 'merge';
+    pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\uc5b4\ub290 \uc791\ud488\uc5d0 \ud569\uce60\uae4c\uc694?</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
+      '<p class="hint" style="margin:0 0 10px">"' + esc(nm) + '"\uc758 \ubc88\uc5ed\uacfc \uc77d\uc740 \uae30\ub85d\uc774 \uace0\ub978 \uc791\ud488\uc73c\ub85c \uc62e\uaca8\uc9c0\uace0, \uc774 \uce78\uc740 \uc11c\uc7ac\uc5d0\uc11c \ube60\uc838\uc694.</p>' +
+      ks.map(function (k) { var x = L[k]; return '<button class="wide" style="justify-content:flex-start;text-align:left" data-act="mergeDo" data-from="' + esc(id) + '" data-to="' + esc(k) + '">' + esc(bookName(x)) + '<span style="margin-left:auto;font-size:12px;color:var(--mut)">' + esc(x.last ? hostOf(x.last.url) : '') + '</span></button>'; }).join('');
+    pn.scrollTop = 0; showSheet();
+  }
+  function mergeWorks(from, to) {
+    var L = libAll(), a = L[from], b = L[to]; if (!a || !b || from === to) return 0;
+    b.read = Object.assign({}, a.read || {}, b.read || {});
+    b.names = Object.assign({}, a.names || {}, b.names || {});
+    b.tags = (b.tags || []).concat((a.tags || []).filter(function (t) { return (b.tags || []).indexOf(t) < 0; }));
+    if ((a.ts || 0) > (b.ts || 0)) { b.last = a.last; b.ts = a.ts; }
+    b.toc = b.toc || a.toc;
+    delete L[from]; gset('lib', L);
+    var I = cIndex(), n = 0; Object.keys(I).forEach(function (k) { if (I[k].w === from) { I[k].w = to; n++; } }); if (n) cidxSave(I);
+    var A = gget('walias', {}) || {}; A[from] = to; Object.keys(A).forEach(function (k) { if (A[k] === from) A[k] = to; }); delete A[to]; gset('walias', A);
+    chapters.forEach(function (c) { if (c.ch.id === from) c.ch.id = to; });
+    tocMem = {};
+    return n;
   }
   // \uc791\ud488 \uc774\ub984 \ubc14\uafb8\uae30: \ube44\uc6b0\uace0 \ubc14\uafb8\uba74 \uc6d0\ub798 \uc81c\ubaa9\uc744 \ub2e4\uc2dc \ubc88\uc5ed\ud574\uc11c \uc500
   function renameWork(id, inp) {
@@ -2710,6 +2743,8 @@
       t.classList.add('sure'); t.innerHTML = I.x + '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694'; buzz(); return;
     }
     if (name === 'libTag') { libTag = t.dataset.tag || null; renderLibBody(); pgB.scrollTop = 0; return; }
+    if (name === 'mergePick') { openMerge(t.dataset.id); return; }
+    if (name === 'mergeDo') { var nM = mergeWorks(t.dataset.from, t.dataset.to); closeSheet(); renderLibBody(); toast('\ud569\ucce4\uc5b4\uc694' + (nM ? ' (\ubc88\uc5ed ' + nM + '\ud654 \uc62e\uae40)' : '')); return; }
     if (name === 'workRenameEdit') { // \uc81c\ubaa9 \uc606 \uc5f0\ud544: \uc81c\ubaa9 \uc790\ub9ac\uac00 \uadf8\ub300\ub85c \uc785\ub825\uce78\uc774 \ub428 (\uc5d4\ud130\ub098 \ub2e4\ub978 \uacf3 \ub204\ub974\uba74 \uc800\uc7a5)
       var h3 = pn.querySelector('.hd.wk h3'), w5 = libAll()[workId0]; if (!h3 || !w5) return;
       h3.innerHTML = '<input class="namein" type="text" maxlength="60" enterkeyhint="done" placeholder="\ube44\uc6b0\uba74 \uc6d0\ub798 \uc81c\ubaa9">';
