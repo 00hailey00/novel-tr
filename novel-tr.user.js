@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.2
+// @version      2.0.3
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1451,17 +1451,36 @@
     }
     var srcLines = (p._grp >= 0 && it.chunks && it.chunks[p._grp]) || it.ch.lines;
     var C = cfg() || {};
-    var sys = '\ub108\ub294 \uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. \uc8fc\uc5b4\uc9c4 \uc6d0\ubb38 \uc77c\ubd80\uc640 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \ubb38\ub2e8 \ud558\ub098\ub97c \ubcf4\uace0, \uadf8 \ubb38\ub2e8\uc5d0 \ud574\ub2f9\ud558\ub294 \uc6d0\ubb38 \ubd80\ubd84\uc744 \ucc3e\uc544 \ub354 \uc815\ud655\ud558\uace0 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ub2e4\uc2dc \ubc88\uc5ed\ud55c\ub2e4. \ub2e4\uc2dc \ubc88\uc5ed\ud55c \ubb38\ub2e8 \ud558\ub098\ub9cc \ucd9c\ub825\ud558\uace0 \uc124\uba85\uc740 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
+    var sys = '\ub108\ub294 ' + (langOf(srcLines.join(' ')) === 'en' ? '\uc601\uc5b4' : '\uc911\uad6d\uc5b4') + ' \uc6f9\uc18c\uc124 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. \uc8fc\uc5b4\uc9c4 \uc6d0\ubb38 \uc77c\ubd80\uc640 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \ubb38\ub2e8 \ud558\ub098\ub97c \ubcf4\uace0, \uadf8 \ubb38\ub2e8\uc5d0 \ud574\ub2f9\ud558\ub294 \uc6d0\ubb38 \ubd80\ubd84\uc744 \ucc3e\uc544 \ub354 \uc815\ud655\ud558\uace0 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ub2e4\uc2dc \ubc88\uc5ed\ud55c\ub2e4. \ub2e4\uc2dc \ubc88\uc5ed\ud55c \ubb38\ub2e8 \ud558\ub098\ub9cc \ucd9c\ub825\ud558\uace0 \uc124\uba85\uc740 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
       (C.g ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + C.g : '') + (namesText(it.ch.id) ? '\n\n\uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c):\n' + namesText(it.ch.id) : '');
     var prompt = '[\uc6d0\ubb38]\n' + srcLines.join('\n') + '\n\n[\ud604\uc7ac \ubc88\uc5ed \ubb38\ub2e8]\n' + p.textContent;
     p.classList.add('busy');
     try {
-      var out = (await callApi(prompt, 0.7, sys)).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).join(' ');
-      if (!out) throw new Error('\uacb0\uacfc\uac00 \ube44\uc5b4 \uc788\uc5b4\uc694');
+      var out = '', how = '';
+      try {
+        out = scrubAll((await callApi(prompt, 0.7, sys)).split(/\n+/)).join(' ');
+        if (!out) throw new Error('\ubc88\uc5ed \uacb0\uacfc \uc5c6\uc74c (\uac70\uc808 \ubb38\uad6c\ub9cc \ub098\uc634)');
+      } catch (e1) { // \ub9c9\ud788\uba74(SAFETY \ub4f1) \uc774 \ubb38\ub2e8\uc758 \uc6d0\ubb38\ub9cc \uace8\ub77c \ubb38\uc7a5\u00b7\uad6c\uc808\ub85c \ucabc\uac1c \ubc88\uc5ed
+        if (!BLOCKED.test(e1.message || '')) throw e1;
+        var one = srcLineFor(it, p); if (!one) throw new Error('\uc6d0\ubb38\uc744 \ub2e4\uc2dc \ubd88\ub7ec\uc640\uc57c \ud574\uc694. \ud654\ub97c \ub2e4\uc2dc \uc5f0 \ub4a4 \ud574 \uc8fc\uc138\uc694');
+        out = (await translateLines([one], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' ').trim(); how = ' (\ub9c9\ud600\uc11c \uc798\uac8c \ub098\ub220 \ubc88\uc5ed\ud588\uc5b4\uc694)';
+        if (!out) throw new Error('\uc774 \ubb38\ub2e8\uc740 \uad6c\uae00\uc774 \ub05d\uae4c\uc9c0 \ubc88\uc5ed\uc744 \ub9c9\uc558\uc5b4\uc694');
+      }
       (p._hist = p._hist || []).push(p.textContent);
-      setPara(it, p, out); toast('\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694');
+      setPara(it, p, out); toast('\ub2e4\uc2dc \ubc88\uc5ed\ud588\uc5b4\uc694' + how);
     } catch (e) { toast('\ub2e4\uc2dc \ubc88\uc5ed\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + e.message.slice(0, 60)); }
     p.classList.remove('busy');
+  }
+  // \ubc88\uc5ed \ubb38\ub2e8 \ud558\ub098\uc5d0 \ud574\ub2f9\ud558\ub294 \uc6d0\ubb38 \ud55c \uc904 (\uac19\uc740 \ub369\uc5b4\ub9ac \uc548\uc5d0\uc11c \uc21c\uc11c\ub85c \ub9de\ucda4, \uc904 \uc218\uac00 \ub2e4\ub974\uba74 \ube44\uc728\ub85c \uac00\uc7a5 \uac00\uae4c\uc6b4 \uc904)
+  function srcLineFor(it, p) {
+    var lines, sib;
+    if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
+      lines = it.chunks[p._grp].filter(function (l) { return !/^\[\uc81c\ubaa9\]/.test(l); });
+      sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
+    } else { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
+    if (!lines.length) return null;
+    var j = sib.indexOf(p); if (j < 0) j = 0;
+    return lines.length === sib.length ? lines[j] : lines[Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1))];
   }
 
   // \uc778\ubb3c \uc774\ub984 \uad50\uc815: \uc6d0\ubb38\uc758 \uc778\uba85 \ud55c\uc790 \u2192 \ud55c\uad6d \ud55c\uc790\uc74c, \ubc88\uc5ed\ubb38\uc5d0\uc11c \uc798\ubabb \uc4f4 \ud45c\uae30(\uc911\uad6d\uc5b4 \ubc1c\uc74c \ub4f1)\ub97c \ucc3e\uc544 \ubc14\uafc8 (\ub2e4\uc2dc \ubc88\uc5ed\ud558\uc9c0 \uc54a\uace0 \uae00\uc790\ub9cc \uad50\uccb4)
