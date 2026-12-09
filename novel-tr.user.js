@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.3
+// @version      2.0.4
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -773,6 +773,9 @@
     for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 20 && TOCRX.test(cands[i].t)) return cands[i].u;
     // \uc791\ud488 \uc18c\uac1c\u00b7\ubaa9\ub85d \ud398\uc774\uc9c0\ucc98\ub7fc \ubcf4\uc774\ub294 \ub9c1\ud06c (\uc608: /book/123, /info/123, \u8fd4\u56de)
     for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 12 && /\/(book|books|info|novel|catalog|mulu|list|index)[\/_\-]?\d*/i.test(cands[i].u) && /\u8fd4\u56de|[\u66f8\u4e66]|\u76ee|\ubaa9|book/i.test(cands[i].t + cands[i].u)) return cands[i].u;
+    // \ud654 \uc8fc\uc18c \ubc14\ub85c \uc704 \ud3f4\ub354(\uc608: /novel/\uc791\ud488/chapter-3/ \u2192 /novel/\uc791\ud488/)\ub85c \uac00\ub294 \ub9c1\ud06c (\ube75\ubd80\uc2a4\ub7ec\uae30 \uacbd\ub85c \ub4f1)
+    var up = String(url).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
+    if (up.split('/').length > 4) for (i = 0; i < cands.length; i++) if (cands[i].u.replace(/[?#].*$/, '').replace(/\/?$/, '/') === up) return cands[i].u;
     return null;
   }
   function chapterFull(doc, url) {
@@ -2119,9 +2122,14 @@
     return t || t0;
   }
   function parseToc(doc, tocUrl, chUrl, raw) {
-    var dir = workId(chUrl), seen = {}, out = [];
-    var CHRX = /\u7b2c\s*[\d\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u96f6\u3007\u4e24]+\s*[\u7ae0\u56de\u8282\u7bc0\u8bdd\u8a71]|^\s*\d+[\.\u3001\s]/;
+    var dir = workId(String(chUrl || '').replace(/[?#].*$/, '').replace(/\/$/, '')), seen = {}, out = [];
+    var CHRX = /\u7b2c\s*[\d\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u96f6\u3007\u4e24]+\s*[\u7ae0\u56de\u8282\u7bc0\u8bdd\u8a71]|^\s*\d+[\.\u3001\s]|^\s*((vol(ume)?|book)\.?\s*\d+\s*[-:,]?\s*)?(chapter|chap|ch|episode|ep|part)\.?\s*\d+/i;
     var as = [].slice.call(doc.querySelectorAll('a[href]'));
+    // \ud654 \uace0\ub974\uae30 \uc120\ud0dd \uc0c1\uc790(\uc6cc\ub4dc\ud504\ub808\uc2a4 \uc18c\uc124 \uc0ac\uc774\ud2b8 \ub4f1)\ub3c4 \ub9c1\ud06c\ucc98\ub7fc \ubd04
+    [].forEach.call(doc.querySelectorAll('select option'), function (o) {
+      var v = o.getAttribute('data-redirect') || o.getAttribute('value') || '';
+      if (/^(https?:)?\/\/|^\//.test(v)) as.push({ getAttribute: function () { return v; }, textContent: o.textContent });
+    });
     function take(test) {
       out = []; seen = {};
       as.forEach(function (a) {
@@ -2130,7 +2138,7 @@
         if (!t || seen[u] || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return; seen[u] = 1; out.push({ u: u, t: t });
       });
     }
-    take(function (u) { return u.indexOf(dir) === 0 && /\.(s?html?|php)$|\/\d+\/?$/.test(u); });
+    take(function (u) { return u.indexOf(dir) === 0 && /\.(s?html?|php)$|\/\d+\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i.test(u); });
     if (out.length < 5) take(function (u, t) { return CHRX.test(t); });
     return raw ? out : sortToc(out);
   }
@@ -2181,8 +2189,30 @@
       f.src = url; document.documentElement.appendChild(f);
     });
   }
+  // \uc6cc\ub4dc\ud504\ub808\uc2a4 \uc18c\uc124 \ud14c\ub9c8(Madara \ub4f1): \ud654 \ubaa9\ub85d\uc744 \ub530\ub85c \uc694\uccad\ud574\uc11c \ubc1b\uc544 \uc634 (\uc791\ud488\uc8fc\uc18c/ajax/chapters/, \uc548 \ub418\uba74 admin-ajax)
+  async function postDoc(u, body) {
+    var same = false; try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    var hd = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, txt = null;
+    if (same) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
+    if (txt == null) { var r2 = await gxhr({ method: 'POST', url: u, data: body || '', headers: hd, timeout: 30000 }); if (r2.status >= 200 && r2.status < 300) txt = r2.responseText || ''; }
+    return txt == null ? null : new DOMParser().parseFromString(txt, 'text/html');
+  }
+  async function madaraToc(doc, tocUrl) {
+    var holder = doc.querySelector('#manga-chapters-holder, [data-id].c-page-content, .page-content-listing');
+    if (!holder && !/wp-manga|madara/i.test((doc.body && doc.body.className) || '')) return null;
+    var base = tocUrl.split(/[?#]/)[0].replace(/\/?$/, '/'), d = null;
+    try { d = await postDoc(base + 'ajax/chapters/', ''); } catch (e) { }
+    if (d && d.querySelectorAll('a[href]').length >= 2) return d;
+    var id = (doc.querySelector('#manga-chapters-holder') || {}).getAttribute && doc.querySelector('#manga-chapters-holder').getAttribute('data-id');
+    if (id) { try { d = await postDoc(new URL('/wp-admin/admin-ajax.php', tocUrl).href, 'action=manga_get_chapters&manga=' + encodeURIComponent(id)); } catch (e) { } }
+    return d && d.querySelectorAll('a[href]').length >= 2 ? d : null;
+  }
   async function loadToc(tocUrl, chUrl, onProg) {
     var doc = await getDoc(tocUrl), base = tocUrl;
+    if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var md = await madaraToc(doc, tocUrl); if (md) doc = md; }
+    if (parseToc(doc, tocUrl, chUrl, true).length < 3 && chUrl) { // \ud654 \ud398\uc774\uc9c0\uc758 '\ud654 \uace0\ub974\uae30' \uc0c1\uc790\uc5d0 \uc804\uccb4 \ubaa9\ub85d\uc774 \uc788\uc73c\uba74 \uadf8\uac78\ub85c (\uc228\uc740 \ucc3d\ubcf4\ub2e4 \ube60\ub984)
+      try { var cd = await getDoc(chUrl); if (parseToc(cd, chUrl, chUrl, true).length >= 3 && cd.querySelector('select option')) { doc = cd; base = chUrl; tocUrl = chUrl; } } catch (e) { }
+    }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var ld = await getTocLive(tocUrl, chUrl); if (ld) doc = ld; }
     var fl = [].filter.call(doc.querySelectorAll('a[href]'), function (a) { return FULL_T.test(a.textContent) && a.textContent.length < 20; })[0];
     if (fl) { try { var fu = new URL(fl.getAttribute('href'), tocUrl).href; if (fu.split('#')[0] !== tocUrl.split('#')[0]) { doc = await getDoc(fu); base = fu; } } catch (e) { } }
@@ -2202,6 +2232,7 @@
       });
       if (onProg) onProg(Object.keys(done).length, all.length);
     }
+    if (all.length < 3 && chUrl) { try { addList(await getDoc(chUrl), chUrl); } catch (e) { } } // \ubaa9\ucc28\uc5d0\uc11c \ubabb \ucc3e\uc73c\uba74 \ud654 \ud398\uc774\uc9c0\uc758 '\ud654 \uace0\ub974\uae30' \uc0c1\uc790\uc5d0\uc11c
     return sortToc(all);
   }
   // \ubaa9\ucc28 \uc815\ub82c: \uc0ac\uc774\ud2b8\uac00 '\ucd5c\uc2e0 \ud654\ubd80\ud130' \ubcf4\uc5ec\uc8fc\uac70\ub098 '\ucc98\uc74c\ubd80\ud130 \uc77d\uae30' \ub9c1\ud06c\ub97c \uc11e\uc5b4 \ub46c\ub3c4 1\ud654\ubd80\ud130 \ucc28\ub840\ub300\ub85c
