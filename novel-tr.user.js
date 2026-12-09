@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.6
+// @version      2.0.7
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -84,6 +84,12 @@
   // \uc0ac\uc774\ud2b8 \uad11\uace0\u00b7\ud68c\uc6d0 \uc548\ub0b4 \ubb38\uad6c (\ubcf8\ubb38\uc73c\ub85c \ucc29\uac01\ud558\uc9c0 \uc54a\uac8c)
   var AD = /\$\s*\d+(\.\d+)?\s*USD|\bVIP\b|Apple\s*Pay|Google\s*Pay|WebATM|ATM\s*[\u8f49\u8f6c]\u5e33|[\u6708\u5b63\u5e74]\u5361\s*\$|\u4fe1\u7528\u5361|\u514d[\u8cbb\u8d39][\u8a3b\u6ce8][\u518a\u518c]|\u7acb\u5373\u767b[\u5165\u5f55\u9304]|\u767b[\u5165\u5f55\u9304]\s*\/|\u767b[\u5165\u5f55\u9304]\u5f8c|[\u8a3b\u6ce8][\u518a\u518c]\u5f8c|\u7ae0[\u7bc0\u8282][\u5831\u62a5][\u932f\u9519]|[\u66f8\u4e66][\u9801\u9875]\s*\/\s*\u76ee[\u9304\u5f55]|[\u5ee3\u5e7f]\u544a[\u7e3d\u603b\u7acb\u5168]|[\u5ee3\u5e7f]\u544a[\u6e05\u8df3]|\u5168\u7ad9[\u5ee3\u5e7f]\u544a|\u4e00\u676f\u73cd\u5976|\u96f2\u7aef[\u66f8\u4e66]\u67b6|[\u66f8\u4e66]\u67b6\u540c\u6b65|[\u8a55\u8bc4][\u8ad6\u8bba]\u4e92[\u52d5\u52a8]|\u4ed8\u6b3e\u529f\u80fd|oop\.tw/i;
   var ADEN = /(read|find|enjoy)\s+(the\s+)?(latest|newest|original|more|full)\s+(chapters?|novels?|version)|novel\s*bin|freewebnovel|lightnovel(pub|world)|webnovel\.com|wuxiaworld|royalroad\.com|stolen\s+(from|content)|(support|thank)\s+(the\s+)?(author|translator)|patreon|ko-?fi\.com|discord\.gg|please\s+(report|bookmark|vote|rate|comment)|tip:\s*you\s+can\s+use|arrow\s+keys|(updated|uploaded|translated)\s+(by|from|at)\s+\S+\.(com|net|org)|if\s+you\s+find\s+any\s+errors|advertisement|sponsored\s+content/i;
+  // \uc601\uc5b4 \uc0ac\uc774\ud2b8\uac00 \ubb38\ub2e8 \uc911\uac04\uc5d0 \ub07c\uc6cc \ub123\ub294 \ub3c4\uc6a9 \ubc29\uc9c0\u00b7\ud64d\ubcf4 \ubb38\uc7a5 (\uc608: "If you're not reading this on Foxaholic, it was stolen.")\ub9cc \ubb38\uc7a5 \ub2e8\uc704\ub85c \ube8c
+  var ADENS = /\b(foxaholic|novelupdates|wuxiaworld|webnovel|royalroad|scribblehub|lightnovel\w*|novel\s*bin|fanmtl|wattpad)\b|\b[a-z0-9-]+\.(com|net|org|io)\b|\b(stolen|steal(ing)?|pirat(ed|ing))\b|not\s+reading\s+(this\s+)?(on|at|from)|read\s+(this|it|the\s+\w+)\s+(on|at)\s+\w|(original|official)\s+(site|source|translation|website)|support\s+(us|me|the\s+translators?)|\bdiscord\b|patreon|ko-?fi|\b(translator|editor|proofreader|TL|ED|PR)\s*:|\bTL\s*note/i;
+  function enAdCut(l) {
+    if (!l || latLen(l) < hanOnly(l) * 3 || !ADENS.test(l)) return l;
+    return l.split(/(?<=[.!?\u2026]["'\u2019\u201d)]*)\s+/).filter(function (x) { return !ADENS.test(x); }).join(' ').trim();
+  }
   function adLine(l) { return l.length < 160 && (AD.test(l) || ADEN.test(l)); }
   var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|NAV|HEADER|FOOTER|ASIDE|BUTTON|SELECT|OPTION|A|H1|H2|H3)$/;
   // \uae00 \uc591 \uc7ac\uae30: \ud55c\uc790 \ud55c \uae00\uc790 \u2248 \uc601\ubb38\uc790 3.5\uac1c\ub85c \uccd0\uc11c \uc911\uad6d\uc5b4\u00b7\uc601\uc5b4 \uc18c\uc124\uc744 \uac19\uc740 \uae30\uc900\uc73c\ub85c \ubd04
@@ -151,7 +157,7 @@
     c.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
     c.querySelectorAll('p,div').forEach(function (x) { x.append('\n'); });
     return c.textContent.split(/\n+/).map(function (s) {
-      return s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/^[\s\u3000\u00a0]+|[\s\u3000\u00a0]+$/g, '');
+      return enAdCut(s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/^[\s\u3000\u00a0]+|[\s\u3000\u00a0]+$/g, ''));
     }).filter(function (s) { return /[^\s\p{P}\p{S}]/u.test(s) && !adLine(s); });
   }
   // \uc0ac\uc774\ud2b8\uac00 \uc81c\ubaa9\uc744 \ub2a6\uac8c \ucc44\uc6b0\ub294 \ub3d9\uc548 \ubcf4\uc774\ub294 '\ubd88\ub7ec\uc624\ub294 \uc911' \ubb38\uad6c (\uc81c\ubaa9\uc73c\ub85c \uc4f0\uba74 \uc548 \ub428)
@@ -236,6 +242,29 @@
     if (r) { try { return new URL(r.getAttribute('href'), base).href; } catch (e) { } }
     var RX = kind === 'next' ? NEXT : PREV;
     for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 40 && RX.test(cands[i].t)) return cands[i].u;
+    // \uae00\uc790 \uc5c6\uc774 \ud654\uc0b4\ud45c \uc544\uc774\ucf58\ub9cc \uc788\ub294 \ubc84\ud2bc: class\u00b7id\u00b7title \uc774\ub984\uc73c\ub85c (\uc6cc\ub4dc\ud504\ub808\uc2a4 \uc18c\uc124 \ud14c\ub9c8 .nav-next / .next_page \ub4f1)
+    var SEL = kind === 'next' ? '.nav-next a[href],a.next_page[href],a.next-chap[href],a.nextchap[href],a.next-chapter[href],a#next[href],a#next_chap[href],a[title*="Next" i][href],a[aria-label*="next" i][href],a[class*="next" i][href],[class*="next" i]>a[href]'
+      : '.nav-previous a[href],a.prev_page[href],a.prev-chap[href],a.prevchap[href],a.prev-chapter[href],a#prev[href],a#prev_chap[href],a[title*="Prev" i][href],a[aria-label*="prev" i][href],a[class*="prev" i][href],[class*="prev" i]>a[href]';
+    try {
+      var bs = String(base).replace(/[?#].*$/, '');
+      var hit = [].filter.call(doc.querySelectorAll(SEL), function (a) { var h = a.getAttribute('href') || ''; if (/^\s*(javascript|#)/i.test(h)) return false; var u = new URL(h, base).href; return /^https?:/.test(u) && u.replace(/[?#].*$/, '') !== bs; })[0];
+      if (hit) return new URL(hit.getAttribute('href'), base).href;
+    } catch (e) { }
+    // \ud654 \uace0\ub974\uae30 \uc120\ud0dd \uc0c1\uc790: \uc9c0\uae08 \ud654\uc758 \uc55e\ub4a4 \uce78
+    try {
+      var os = [].filter.call(doc.querySelectorAll('select option'), function (o) { return /^(https?:)?\/\/|^\//.test(o.getAttribute('data-redirect') || o.getAttribute('value') || ''); });
+      if (os.length >= 2) {
+        var uu = os.map(function (o) { return new URL(o.getAttribute('data-redirect') || o.getAttribute('value'), base).href; });
+        var bn = String(base).replace(/[?#].*$/, '').replace(/\/$/, ''), ci = -1;
+        uu.forEach(function (u, k) { if (ci < 0 && (u.replace(/[?#].*$/, '').replace(/\/$/, '') === bn || os[k].selected)) ci = k; });
+        if (ci >= 0) {
+          var n0 = chNum(os[ci].textContent), n1 = chNum(os[ci + 1 < os.length ? ci + 1 : ci - 1].textContent);
+          var desc = n0 != null && n1 != null ? (ci + 1 < os.length ? n1 < n0 : n1 > n0) : false; // \ucd5c\uc2e0 \ud654\uac00 \uc704\uc5d0 \uc624\ub294 \uc0c1\uc790
+          var nk = (kind === 'next') !== desc ? ci + 1 : ci - 1;
+          if (nk >= 0 && nk < uu.length) return uu[nk];
+        }
+      }
+    } catch (e) { }
     var src = [].map.call(doc.querySelectorAll('script'), function (x) { return x.textContent; }).join('\n');
     var m = src.match(NV[kind]);
     if (m) { try { return new URL(m[1], base).href; } catch (e) { } }
