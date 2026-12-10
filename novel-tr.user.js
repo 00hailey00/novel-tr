@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.0.8
+// @version      2.0.9
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1880,16 +1880,36 @@
     }
     var nb = el('button', 'btn pri'); nb.innerHTML = '\ub2e4\uc74c \ud654 \uc774\uc5b4\uc11c \uc77d\uae30' + I.next; nb.dataset.act = 'next'; tail.appendChild(nb);
   }
+  // \ud654 \ud398\uc774\uc9c0\uc5d0\uc11c \ub2e4\uc74c \ud654 \ub9c1\ud06c\ub97c \ubabb \ucc3e\uc73c\uba74 \ubaa9\ucc28\uc5d0\uc11c \uc9c0\uae08 \ud654 \ubc14\ub85c \ub2e4\uc74c \uce78\uc744 \uc500
+  async function tocNext(it) {
+    var tu = it.ch.toc || ((libAll()[it.ch.id] || {}).toc); if (!tu) return null;
+    var list = tocMem[tu];
+    if (!list) { try { list = await loadToc(tu, it.ch.url); tocMem[tu] = list; } catch (e) { return null; } }
+    if (!list || !list.length) return null;
+    var k = ckey(it.ch.url), i = -1;
+    list.forEach(function (c, j) { if (i < 0 && ckey(c.u) === k) i = j; });
+    if (i < 0) { var n = chNum(it.ch.title || ''); if (n == null) n = chNum(it.title || ''); if (n != null) list.forEach(function (c, j) { if (i < 0 && chNum(c.t) === n) i = j; }); }
+    if (i < 0 || i + 1 >= list.length) return null;
+    var nu = list[i + 1].u;
+    return chapters.some(function (c) { return ckey(c.ch.url) === ckey(nu); }) ? null : nu;
+  }
   async function appendNext() {
     var L = lastItem();
-    if (!L || !(L.done || L.skipped) || appending || !L.ch.next) return null;
+    if (L && (L.done || L.skipped) && !appending && (!L.ch.next || L.isLast) && !L._tocTried) { // \ub9c1\ud06c\uac00 \uc5c6\uac70\ub098 '\ub9c8\uc9c0\ub9c9 \ud654'\ub85c \ubd24\uc73c\uba74 \ubaa9\ucc28\ub85c \ud55c \ubc88 \ud655\uc778
+      L._tocTried = 1; var tn = await tocNext(L);
+      if (tn) { L.ch.next = tn; L.isLast = false; L.forceNext = true; L.nextP = null; L.ch.guessed = 0; }
+    }
+    if (!L || !(L.done || L.skipped) || appending || !L.ch.next || L.isLast) return null;
     appending = true; L.nextErr = null; updateTail();
     if (!L.nextP) { L.nextP = prefetch(L.ch.next, null, true, L.forceNext); L.forceNext = false; }
     var g0 = viewGen, nch = await L.nextP;
     if (g0 !== viewGen) return null; // \uadf8\uc0ac\uc774 \ub2e4\ub978 \ud654(\uc11c\uc7ac\u00b7\ubaa9\ucc28)\ub85c \ubc14\ub01c
     appending = false;
     if (nch.err) {
-      if (nch.last) { L.isLast = true; L.nextP = null; updateTail(); toast('\ub9c8\uc9c0\ub9c9 \ud654\uae4c\uc9c0 \uc77d\uc5c8\uc5b4\uc694'); return null; }
+      if (nch.last) {
+        if (!L._tocTried) { L._tocTried = 1; var tn2 = await tocNext(L); if (tn2 && tn2 !== L.ch.next) { L.ch.next = tn2; L.forceNext = true; L.nextP = null; return appendNext(); } }
+        L.isLast = true; L.nextP = null; updateTail(); toast('\ub9c8\uc9c0\ub9c9 \ud654\uae4c\uc9c0 \uc77d\uc5c8\uc5b4\uc694'); return null;
+      }
       if (L.ch.guessed) { L.ch.next = null; L.ch.guessed = 0; L.nextP = null; updateTail(); return null; }
       L.nextErr = nch.err.message; L.nextP = null; updateTail(); return null;
     }
@@ -2925,6 +2945,7 @@
       if (chapters[i + 1]) { scrollToItem(chapters[i + 1]); return; }
       var Lt = lastItem();
       if (!Lt.done && !Lt.skipped) { toast(Lt.failed ? '\uc774\ubc88 \ud654 \ubc88\uc5ed\uc774 \uc2e4\ud328\ud588\uc5b4\uc694. \ub2e4\uc2dc \uc2dc\ub3c4\ub97c \ub20c\ub7ec \uc8fc\uc138\uc694' : '\uc774\ubc88 \ud654\ub97c \uc544\uc9c1 \ubc88\uc5ed\ud558\uace0 \uc788\uc5b4\uc694'); return; }
+      if ((Lt.isLast || !Lt.ch.next) && !Lt._tocTried) { toast('\ubaa9\ucc28\uc5d0\uc11c \ub2e4\uc74c \ud654\ub97c \ucc3e\ub294 \uc911'); var n0 = await appendNext(); if (n0) { scrollToItem(n0); return; } }
       if (Lt.isLast) { toast('\ub9c8\uc9c0\ub9c9 \ud654\uae4c\uc9c0 \uc77d\uc5c8\uc5b4\uc694'); return; }
       if (!Lt.ch.next) { openPicker('next', Lt); return; }
       var n = await appendNext();
