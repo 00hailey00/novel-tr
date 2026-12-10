@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.2
+// @version      2.1.3
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1258,8 +1258,24 @@
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   // \ub300\uc0ac \ud45c\uc2dc: \ub530\uc634\ud45c\ub85c \ub458\ub7ec\uc2fc \ubd80\ubd84\uc744 <span class="dq">\ub85c \uac10\uc308 (\ubcf4\uc774\ub294 \ubaa8\uc591\uc740 \uc124\uc815\uc758 '\ub300\uc0ac \uac15\uc870'\uac00 \uc815\ud568)
   var DQ = /(["\u201c][^"\u201c\u201d]{1,600}?["\u201d]|\u300c[^\u300c\u300d]{1,600}?\u300d|\u300e[^\u300e\u300f]{1,600}?\u300f|\u2018[^\u2018\u2019]{1,400}?\u2019)/g;
+  // \ub300\uccb4\uc5b4: \ubc88\uc5ed \uc124\uc815\uc758 '\ud669\ubd80/\ubd80\ud669, \uc601\ud76c/\ub839\ud76c' \u2192 \ud654\uba74\uc5d0 \ubcf4\uc77c \ub54c \uc55e\ub9d0\uc744 \ub4b7\ub9d0\ub85c \ubc14\uafc8 (\uc800\uc7a5\ub41c \ubc88\uc5ed\uc740 \uadf8\ub300\ub85c\ub77c \uc5b8\uc81c\ub4e0 \ub418\ub3cc\ub9b4 \uc218 \uc788\uc74c)
+  var repMemo = { src: null, list: [] };
+  function repList() {
+    var src = (cfg() || {}).rep || '';
+    if (src !== repMemo.src) {
+      repMemo.src = src;
+      repMemo.list = src.split(/[\n,\uff0c\u3001;]+/).map(function (x) { var m = x.split(/\s*(?:\/|=|\u2192|->|>)\s*/); return m.length >= 2 && m[0].trim() && m[1].trim() ? [m[0].trim(), m[m.length - 1].trim()] : null; })
+        .filter(Boolean).sort(function (a, b) { return b[0].length - a[0].length; });
+    }
+    return repMemo.list;
+  }
+  function applyRep(t) {
+    var L = repList(); if (!L.length || !t) return t;
+    t = String(t); L.forEach(function (r) { t = t.split(r[0]).join(r[1]); });
+    return t;
+  }
   function setTr(p, text) {
-    text = String(text);
+    text = applyRep(String(text));
     if (!/["\u201c\u300c\u300e\u2018]/.test(text)) { p.textContent = text; return p; }
     var h = text.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; })
       .replace(DQ, function (m) { return '<span class="dq' + (m.charAt(0) === '\u2018' ? ' th' : '') + '">' + m + '</span>'; });
@@ -1725,7 +1741,7 @@
     return m && m[2] ? { label: m[1].replace(/\s+/g, ''), name: m[2] } : { label: '', name: t };
   }
   function setTitle(item, t) {
-    item.title = t; var tp = titleParts(t);
+    item.title = t; var tp = titleParts(applyRep(t));
     if (item.cont) { // \uac19\uc740 \ud654\uc758 \ub2e4\uc74c \ucabd: \ud070 \uc81c\ubaa9 \ub300\uc2e0 '\uc774\uc5b4\uc11c' \ud45c\uc2dc
       item.chl.textContent = (tp.label || tp.name) + ' \uc774\uc5b4\uc11c' + (item.ch.part ? ' (' + item.ch.part[0] + '/' + item.ch.part[1] + '\ucabd)' : '');
       item.chl.style.display = ''; item.cht.textContent = tp.name; item.cht.style.display = 'none'; return;
@@ -2066,6 +2082,7 @@
     out.push('\ubc88\uc5ed\ub41c ' + keys.length + '\ud654 (' + new Date().toLocaleDateString() + ')', '');
     keys.forEach(function (k) {
       var v = cread(k); if (!v || !v.lines) return;
+      v = { title: applyRep(v.title), lines: v.lines.map(applyRep) };
       out.push('', '\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501', v.title, '', v.lines.join('\n\n'), '');
     });
     saveFile(name.replace(/[\\\/:*?"<>|]+/g, '_').slice(0, 60) + '.txt', out.join('\n'));
@@ -2437,6 +2454,7 @@
       if (LOADT.test(subO)) subO = ''; if (LOADT.test(subT)) subT = '';
       if (!subT && subO && TT[subO] && !badTitle(TT[subO])) subT = TT[subO]; else if (!subT && subO && needTT(subO)) ttMiss[subO] = 1; // \uc544\uc9c1 \ubc88\uc5ed \uc548 \ud55c \ud654\ub3c4 \ubaa9\ucc28 \uc81c\ubaa9\uc740 \ubbf8\ub9ac \ubc88\uc5ed\ud574 \ub454 \uac83\uc73c\ub85c
       if (subT && subCnt[subT] >= 3) subT = ''; // \uc800\uc7a5\uc774 \ub2e4\ub978 \ucc3d\uc5d0 \ub36e\uc5ec\ub3c4 \ud654\uba74\uc5d0\ub294 \uc548 \ubcf4\uc774\uac8c
+      subT = applyRep(subT);
       var main = subT || subO || (num != null && num >= 1 ? (num | 0) + '\ud654' : c.t), small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
       var lab = num != null && num >= 1 && num % 1 === 0 ? num + '\ud654' : '';
@@ -2502,7 +2520,7 @@
     var ql = q.toLowerCase(), out = [], hits = 0, chs = 0, MAX = 300;
     sData.forEach(function (c) {
       if (hits >= MAX) return;
-      if (!c.L) { var v = cacheGet(c.u); c.L = v && v.lines && !isBadV(v) ? v.lines : []; }
+      if (!c.L) { var v = cacheGet(c.u); c.L = v && v.lines && !isBadV(v) ? v.lines.map(applyRep) : []; }
       var rows = [];
       c.L.forEach(function (l, i) {
         if (hits >= MAX) return;
@@ -3261,17 +3279,18 @@
       '<label for="loc">\ub9ac\uc804</label><input id="loc" autocomplete="off"><div class="h">\ubcf4\ud1b5 global. \ubaa8\ub378\uc744 \ubabb \ucc3e\uc73c\uba74 \ub2e4\ub978 \ub9ac\uc804\uc744 \uc790\ub3d9\uc73c\ub85c \uc2dc\ub3c4\ud574\uc694.</div>' +
       '<label for="alt">\ub9c9\ud614\uc744 \ub54c \uc4f8 \ubaa8\ub378 (\uc120\ud0dd)</label><input id="alt" autocomplete="off" placeholder="\ube44\uc6cc\ub450\uba74 \uc0ac\uc6a9 \uc548 \ud568"><div class="h">\uc548\uc804 \ud544\ud130 \ub54c\ubb38\uc5d0 \ubc88\uc5ed\uc774 \ub9c9\ud78c \ubd80\ubd84\ub9cc \uc774 \ubaa8\ub378\ub85c \ub2e4\uc2dc \uc2dc\ub3c4\ud574\uc694. \uac19\uc740 \uad6c\uae00 \uacc4\uc815\uc5d0\uc11c \uc4f8 \uc218 \uc788\ub294 \ub2e4\ub978 Gemini \ubaa8\ub378 \uc774\ub984\uc744 \uc801\uc73c\uc138\uc694.</div>' +
       '<label for="g">\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><textarea id="g" placeholder="\u6797\u51e1=\uc784\ubc94&#10;\u5929\u5143\u5b97=\ucc9c\uc6d0\uc885"></textarea><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529.</div>' +
+      '<label for="rep">\ub300\uccb4\uc5b4 (\uc120\ud0dd)</label><textarea id="rep" placeholder="\ud669\ubd80/\ubd80\ud669, \uc601\ud76c/\ub839\ud76c"></textarea><div class="h">\ubc88\uc5ed\ub41c \ubcf8\ubb38\uc5d0\uc11c \uc55e\ub9d0\uc744 \ub4b7\ub9d0\ub85c \ubc14\uafd4 \ubcf4\uc5ec \uc918\uc694. \uc27c\ud45c\ub098 \uc904\ubc14\uafc8\uc73c\ub85c \uc5ec\ub7ec \uac1c. \uc774\ubbf8 \ubc88\uc5ed\ud55c \ud654\uc5d0\ub3c4 \ubc14\ub85c \uc801\uc6a9\ub418\uace0, \uc9c0\uc6b0\uba74 \uc6d0\ub798\ub300\ub85c \ub3cc\uc544\uac00\uc694.</div>' +
       '<button id="save">\uc800\uc7a5</button><button id="test" class="sec">\uc5f0\uacb0 \ud14c\uc2a4\ud2b8</button><button id="del" class="sec">\uc800\uc7a5\ub41c \ud0a4 \uc0ad\uc81c</button><div id="msg"></div></main>';
     var $ = function (id) { return document.getElementById(id); };
     function refresh() {
       C = gget('cfg', {}) || {};
-      $('m').value = C.m || 'gemini-3.8-flash'; $('loc').value = C.loc || 'global'; $('g').value = C.g || ''; $('alt').value = C.alt || ''; $('sa').value = '';
+      $('m').value = C.m || 'gemini-3.8-flash'; $('loc').value = C.loc || 'global'; $('g').value = C.g || ''; $('rep').value = C.rep || ''; $('alt').value = C.alt || ''; $('sa').value = '';
       $('state').textContent = C.sa ? '\u2713 \ud0a4 \uc800\uc7a5\ub428: ' + C.sa.client_email : '\uc544\uc9c1 \ud0a4\uac00 \uc5c6\uc5b4\uc694. JSON\uc744 \ubd99\uc5ec\ub123\uace0 \uc800\uc7a5\ud574 \uc8fc\uc138\uc694.';
       $('state').style.color = C.sa ? '#2e8b57' : '';
     }
     function msg(t, ok) { $('msg').textContent = t; $('msg').style.color = ok ? '#2e8b57' : '#d9534f'; }
     $('save').onclick = function () {
-      var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', g: $('g').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
+      var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', g: $('g').value.trim(), rep: $('rep').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
       var raw = $('sa').value.trim();
       if (raw) {
         var j; try { j = JSON.parse(raw); } catch (e) { return msg('JSON \ud615\uc2dd\uc774 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc544\uc694. \ucc98\uc74c\ubd80\ud130 \ub05d\uae4c\uc9c0 \ube60\uc9d0\uc5c6\uc774 \ubd99\uc5ec\ub123\uc5c8\ub294\uc9c0 \ud655\uc778\ud558\uc138\uc694.'); }
