@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.4
+// @version      2.1.5
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1223,6 +1223,7 @@
     '.tst{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);white-space:nowrap}',
     '.tst .trf{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 4px 0 8px;font-size:13px;color:var(--ac)}',
     '.tst .trf svg{width:16px;height:16px}',
+    '.xdel{float:right;display:inline-flex;width:28px;height:28px;margin:-4px -4px 0 6px;align-items:center;justify-content:center;border-radius:8px;color:var(--mut)}', '.xdel svg{width:15px;height:15px}',
     '.tst .trf.ml{margin-left:auto}',
     '.seg.tj{flex:1 1 100%}',
     '.tst b{font-size:15px;color:var(--fg);font-weight:700}',
@@ -1922,8 +1923,14 @@
     var i = tocIndex(list, it.ch); if (i < 0) return;
     var inToc = {}; list.forEach(function (c) { inToc[ckey(c.u)] = 1; });
     var tn = i + 1 < list.length ? list[i + 1].u : null, tp = i > 0 ? list[i - 1].u : null;
-    if (tn && (!it.ch.next || inToc[ckey(it.ch.next)] || it.isLast) && ckey(it.ch.next || '') !== ckey(tn)) { it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true; }
-    if (tp && (!it.ch.prev || inToc[ckey(it.ch.prev)]) && ckey(it.ch.prev || '') !== ckey(tp)) it.ch.prev = tp;
+    if (tn && ckey(it.ch.next || '') !== ckey(tn) && !(it.ch.next && !inToc[ckey(it.ch.next)] && contOf(it.ch.url, it.ch.next))) { it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true; }
+    if (tp && ckey(it.ch.prev || '') !== ckey(tp) && !(it.ch.prev && !inToc[ckey(it.ch.prev)] && contOf(it.ch.prev, it.ch.url))) it.ch.prev = tp;
+  }
+  // b\uac00 a\uc758 \ub2e4\uc74c \ucabd(\uac19\uc740 \ud654\uc758 2\ucabd \ub4f1)\ucc98\ub7fc \ubcf4\uc774\ub294\uc9c0: \ud655\uc7a5\uc790\ub97c \ub5c0 \uc8fc\uc18c\uac00 a \ub4a4\uc5d0 _2, -2, /2, ?page=2 \uac19\uc740 \uac83\ub9cc \ubd99\uc740 \ubaa8\uc591
+  function contOf(a, b) {
+    function base(u) { return String(u || '').replace(/#.*$/, '').replace(/\.(s?html?|php)$/i, '').replace(/\/$/, ''); }
+    var A = base(a).replace(/[?].*$/, ''), B = base(b);
+    return B !== A && B.indexOf(A) === 0 && /^([_\-\/]\d{1,3}|[?&](page|p|pg)=\d+)$/i.test(B.slice(A.length).replace(/\.(s?html?|php)$/i, ''));
   }
   async function tocNext(it) {
     var tu = it.ch.toc || ((libAll()[it.ch.id] || {}).toc); if (!tu) return null;
@@ -2448,7 +2455,9 @@
       if (I0[k].w !== it.ch.id || have[k] || trT[I0[k].t]) return false;
       if (idxBad(k)) return false; // \uad11\uace0\u00b7'\ub85c\ub529 \uc911' \uac19\uc740 \uc798\ubabb \uc800\uc7a5\ub41c \ubc88\uc5ed\uc740 \ubaa9\ucc28\uc5d0 \ub07c\uc6cc \ub123\uc9c0 \uc54a\uc74c
       var t2 = String(I0[k].t || '').trim(); if (!t2 || LOADT.test(t2) || LOADT.test(stripNum(t2))) return false; // \uc81c\ubaa9\uc744 \ubabb \uc77d\uc740 \ud654(\ub300\uac1c \ub098\ub25c \ud654\uc758 \ub4a4\ucabd \ucabd)\ub294 \uc5b4\ub514\uc5d0 \ub458\uc9c0 \ubab0\ub77c \ube7c \ub460
-      var n2 = chNum(I0[k].t || ''); return !(n2 != null && nums[n2]);
+      var n2 = chNum(I0[k].t || ''); if (n2 != null && nums[n2]) return false;
+      if (list.length >= 3 && (n2 == null || n2 < 1)) return false; // \ubaa9\ucc28\uac00 \uba40\uca61\ud55c\ub370 \ud654 \ubc88\ud638\ub3c4 \uc5c6\ub294 \ubc88\uc5ed: \uc608\uc804\uc5d0 \ub2e4\uc74c \ud654\ub97c \uc798\ubabb \ub530\ub77c\uac00 \ubc88\uc5ed\ub41c \uc5c9\ub6b1\ud55c \ud398\uc774\uc9c0\uc77c \uac00\ub2a5\uc131\uc774 \ucee4\uc11c \ube8c
+      return true;
     });
     var curHit = 0, curN = chNum(it.title || ''), curAlias = !have[ckey(it.ch.url)] && curN != null && nums[curN]; // \uc9c0\uae08 \ud654\uac00 \ubaa9\ucc28\uc5d0 \uc5c6\ub294 2\ucabd\uc774\uba74 \uac19\uc740 \ubc88\ud638 \uc904\uc744 '\uc77d\ub294 \uc911'\uc73c\ub85c
     if (!have[ckey(it.ch.url)] && !curAlias && extra.indexOf(ckey(it.ch.url)) < 0) extra.push(ckey(it.ch.url));
@@ -2486,6 +2495,7 @@
       if (tr && !subT && !subO) noSub.push(c.u);
       var lab = num != null && num >= 1 && num % 1 === 0 ? num + '\ud654' : '';
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
+        (c.extra && tr && !isCur ? '<span class="xdel" data-act="extraDel" data-u="' + esc(c.u) + '" aria-label="\uc774 \ubc88\uc5ed \uc9c0\uc6b0\uae30">' + I.x + '</span>' : '') +
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '\uc81c\ubaa9 \uc5c6\ub294 \ud654' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +
         (isCur ? '<span class="bdg">\uc77d\ub294 \uc911</span>' : tr ? '<span class="bdg">\ubc88\uc5ed\ub428</span>' : '') + '</button>';
     });
@@ -2875,6 +2885,11 @@
       t.classList.add('sure'); t.innerHTML = I.x + '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694'; buzz(); return;
     }
     if (name === 'libTag') { libTag = t.dataset.tag || null; renderLibBody(); pgB.scrollTop = 0; return; }
+    if (name === 'extraDel') { // \ubaa9\ucc28\uc5d0 \uc5c6\ub294 \ud654\ub85c \ub07c\uc5b4\ub4e0 \ubc88\uc5ed \uc9c0\uc6b0\uae30 (\ub450 \ubc88 \ub20c\ub7ec \ud655\uc778)
+      if (!t.classList.contains('sure')) { t.classList.add('sure'); t.style.color = '#c0563b'; toast('\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc774 \ubc88\uc5ed\uc744 \uc9c0\uc6cc\uc694'); return; }
+      var IX = cIndex(), kx = ckey(t.dataset.u); if (IX[kx]) { delete IX[kx]; gdel('c:' + kx); cidxSave(IX); }
+      toast('\uc9c0\uc6e0\uc5b4\uc694'); renderToc(); return;
+    }
     if (name === 'mergePick') { openMerge(t.dataset.id); return; }
     if (name === 'mergeDo') { var nM = mergeWorks(t.dataset.from, t.dataset.to); closeSheet(); renderLibBody(); toast('\ud569\ucce4\uc5b4\uc694' + (nM ? ' (\ubc88\uc5ed ' + nM + '\ud654 \uc62e\uae40)' : '')); return; }
     if (name === 'workRenameEdit') { // \uc81c\ubaa9 \uc606 \uc5f0\ud544: \uc81c\ubaa9 \uc790\ub9ac\uac00 \uadf8\ub300\ub85c \uc785\ub825\uce78\uc774 \ub428 (\uc5d4\ud130\ub098 \ub2e4\ub978 \uacf3 \ub204\ub974\uba74 \uc800\uc7a5)
