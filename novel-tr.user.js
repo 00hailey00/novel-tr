@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.3
+// @version      2.1.4
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1764,6 +1764,7 @@
     });
     var oi = old ? chapters.indexOf(old) : -1;
     if (oi >= 0) { old.sec.replaceWith(sec); chapters[oi] = item; } else { wrap.appendChild(sec); chapters.push(item); }
+    fixNav(item); if (!tocListOf(item)) ensureToc(item);
     var notice = ch.lines.length ? siteNotice(ch.lines) : '';
     if ((!ch.lines.length && !ch.cachedOnly) || notice) { // \ubcf8\ubb38 \uc5c6\uc74c / \uc0ac\uc774\ud2b8 \uc548\ub0b4\ubb38\ubfd0: \ubc88\uc5ed \ub300\uc2e0 \uc548\ub0b4
       meta.remove(); item.failed = true; item.empty = true;
@@ -1898,6 +1899,32 @@
     var nb = el('button', 'btn pri'); nb.innerHTML = '\ub2e4\uc74c \ud654 \uc774\uc5b4\uc11c \uc77d\uae30' + I.next; nb.dataset.act = 'next'; tail.appendChild(nb);
   }
   // \ud654 \ud398\uc774\uc9c0\uc5d0\uc11c \ub2e4\uc74c \ud654 \ub9c1\ud06c\ub97c \ubabb \ucc3e\uc73c\uba74 \ubaa9\ucc28\uc5d0\uc11c \uc9c0\uae08 \ud654 \ubc14\ub85c \ub2e4\uc74c \uce78\uc744 \uc500
+  // \uc774\uc804\u00b7\ub2e4\uc74c \ud654\ub97c \ubaa9\ucc28 \uc21c\uc11c\uc5d0 \ub9de\ucda4: \ud654 \ud398\uc774\uc9c0\uc758 \ub9c1\ud06c\uac00 \ubaa9\ucc28\uc5d0 \uc788\ub294 \ub2e4\ub978 \ud654\ub85c \uac74\ub108\ub6f0\uba74 \ubaa9\ucc28 \uc774\uc6c3\uc73c\ub85c \ubc14\ub85c\uc7a1\uc74c
+  // (\ub9c1\ud06c\uac00 \ubaa9\ucc28\uc5d0 \uc5c6\ub294 \uc8fc\uc18c\uba74 '\ub098\ub25c \ud654\uc758 \ub2e4\uc74c \ucabd'\uc77c \uc218 \uc788\uc5b4\uc11c \uadf8\ub300\ub85c \ub460)
+  function tocUrlOf(it) { return it.ch.toc || ((libAll()[it.ch.id] || {}).toc) || null; }
+  function tocListOf(it) { var tu = tocUrlOf(it); return tu && tocMem[tu] && tocMem[tu].length ? tocMem[tu] : null; }
+  var tocLoading = {}, tocFail = {};
+  function ensureToc(it) {
+    var tu = tocUrlOf(it); if (!tu || tocMem[tu] || tocLoading[tu] || tocFail[tu]) return;
+    tocLoading[tu] = 1;
+    loadToc(tu, it.ch.url).then(function (list) { if (list && list.length) { tocMem[tu] = list; chapters.forEach(fixNav); updateTail(); } else tocFail[tu] = 1; })
+      .catch(function () { tocFail[tu] = 1; }).then(function () { tocLoading[tu] = 0; });
+  }
+  function tocIndex(list, ch) {
+    var k = ckey(ch.url), i = -1;
+    list.forEach(function (c, j) { if (i < 0 && ckey(c.u) === k) i = j; });
+    if (i < 0) { var n = chNum(ch.title || ''); if (n != null) list.forEach(function (c, j) { if (i < 0 && chNum(c.t) === n) i = j; }); }
+    return i;
+  }
+  function fixNav(it) {
+    if (!it || !it.ch || it.ch.part && it.ch.part[0] < it.ch.part[1]) return; // \ub098\ub25c \ud654\uc758 \uc55e\ucabd\uc740 \ud398\uc774\uc9c0 \ub9c1\ud06c(\ub2e4\uc74c \ucabd)\ub97c \ub530\ub984
+    var list = tocListOf(it); if (!list) return;
+    var i = tocIndex(list, it.ch); if (i < 0) return;
+    var inToc = {}; list.forEach(function (c) { inToc[ckey(c.u)] = 1; });
+    var tn = i + 1 < list.length ? list[i + 1].u : null, tp = i > 0 ? list[i - 1].u : null;
+    if (tn && (!it.ch.next || inToc[ckey(it.ch.next)] || it.isLast) && ckey(it.ch.next || '') !== ckey(tn)) { it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true; }
+    if (tp && (!it.ch.prev || inToc[ckey(it.ch.prev)]) && ckey(it.ch.prev || '') !== ckey(tp)) it.ch.prev = tp;
+  }
   async function tocNext(it) {
     var tu = it.ch.toc || ((libAll()[it.ch.id] || {}).toc); if (!tu) return null;
     var list = tocMem[tu];
