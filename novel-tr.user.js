@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.5
+// @version      2.1.6
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1223,6 +1223,12 @@
     '.tst{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);white-space:nowrap}',
     '.tst .trf{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 4px 0 8px;font-size:13px;color:var(--ac)}',
     '.tst .trf svg{width:16px;height:16px}',
+    '.srcbox{font-size:20px;line-height:2.1;padding:10px 4px 6px;word-break:break-all;user-select:none;-webkit-user-select:none}',
+    '.srcbox span{border-radius:4px;padding:2px 0;cursor:pointer}', '.srcbox span.sel{background:color-mix(in srgb,var(--ac) 28%,transparent);color:var(--fg)}',
+    '.quote.small{font-size:14px;opacity:.75}',
+    '.glrow{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}',
+    '.glrow input{width:100%;box-sizing:border-box;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:16px var(--ui);outline:none}',
+    '.glrow input:focus{border-color:var(--ac)}',
     '.xdel{float:right;display:inline-flex;width:28px;height:28px;margin:-4px -4px 0 6px;align-items:center;justify-content:center;border-radius:8px;color:var(--mut)}', '.xdel svg{width:15px;height:15px}',
     '.tst .trf.ml{margin-left:auto}',
     '.seg.tj{flex:1 1 100%}',
@@ -1475,9 +1481,53 @@
     if (it && !p.classList.contains('src') && !p.classList.contains('live')) h += '<button class="wide pri" data-act="paraRetr">' + I.redo + '\uc774 \ubb38\ub2e8\ub9cc \ub2e4\uc2dc \ubc88\uc5ed</button>';
     if (hist) h += '<button class="wide" data-act="paraUndo">' + I.undo + '\uc774\uc804 \ubc88\uc5ed\uc73c\ub85c \ub418\ub3cc\ub9ac\uae30</button>';
     h += '<button class="wide" data-act="paraCopy">' + I.copy + '\ubcf5\uc0ac</button>';
+    if (it && p._idx != null) h += '<button class="wide" data-act="srcOpen">' + I.aa + '\uc6d0\ubb38 \ubcf4\uace0 \uc6a9\uc5b4 \ucd94\uac00</button>';
     if (it) h += '<button class="wide" data-act="card">' + I.img + '\uc0ac\uc9c4\uc73c\ub85c \uc800\uc7a5</button>';
     if (it && it.v && p._idx != null) h += '<button class="wide" data-act="paraDelAsk">' + I.x + '\uc774 \ubb38\ub2e8 \uc9c0\uc6b0\uae30</button>';
     pn.innerHTML = h; pn.scrollTop = 0; showSheet();
+  }
+  // \uc6d0\ubb38 \ubcf4\uae30: \uae00\uc790(\uc601\uc5b4\ub294 \ub2e8\uc5b4)\ub97c \ub20c\ub7ec \uc2dc\uc791\uacfc \ub05d\uc744 \uace0\ub974\uba74 \uadf8 \ub9d0\uc744 \ubc88\uc5ed \uc9c0\uce68(\uc6a9\uc5b4\uc9d1)\uc5d0 \ub123\uc744 \uc218 \uc788\uc74c
+  var srcSel = null;
+  async function getSrc(it, p) {
+    var one = srcLineFor(it, p); if (one) return one;
+    try { // \uc800\uc7a5\ub41c \ubc88\uc5ed\uc73c\ub85c\ub9cc \uc5f0 \ud654: \uc6d0\ubb38 \ud398\uc774\uc9c0\ub97c \ubc1b\uc544 \ube44\uc728\ub85c \ub9de\ucda4
+      var ch = chapterFull(await getDoc(it.ch.url), it.ch.url), L = ch.lines || [];
+      var ps = [].slice.call(it.sec.querySelectorAll('p.tr')), j = Math.max(0, ps.indexOf(p));
+      return L.length ? L[Math.round(j * (L.length - 1) / Math.max(1, ps.length - 1))] : null;
+    } catch (e) { return null; }
+  }
+  async function openSrc(p) {
+    var it = itemOf(p); if (!it) return;
+    pn.dataset.mode = 'src';
+    pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\uc6d0\ubb38</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div><div class="empty">\uc6d0\ubb38\uc744 \ubd88\ub7ec\uc624\ub294 \uc911\u2026</div>';
+    pn.scrollTop = 0; showSheet();
+    var src = await getSrc(it, p);
+    if (pn.dataset.mode !== 'src') return;
+    if (!src) { pn.querySelector('.empty').textContent = '\uc774 \ubb38\ub2e8\uc758 \uc6d0\ubb38\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694.'; return; }
+    var en = langOf(src) === 'en', toks = en ? src.split(/(\s+)/) : Array.from(src);
+    srcSel = { p: p, toks: toks, a: -1, b: -1, en: en };
+    pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\uc6d0\ubb38</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
+      '<div class="srcbox">' + toks.map(function (t, i) { return /^\s+$/.test(t) ? t : '<span data-act="srcTok" data-i="' + i + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
+      '<div class="quote small">' + esc(p.textContent) + '</div>' +
+      '<p class="hint">' + (en ? '\ub2e8\uc5b4' : '\uae00\uc790') + '\ub97c \ub20c\ub7ec \uc2dc\uc791\uacfc \ub05d\uc744 \uace0\ub974\uba74 \uadf8 \ub9d0\uc774 \uc544\ub798\uc5d0 \ub4e4\uc5b4\uac00\uc694.</p>' +
+      '<div class="glrow"><input class="url glsrc" placeholder="\uc6d0\ubb38 \ub9d0 (\uc608: \u592a\u7687\u592a\u540e)" autocomplete="off"><input class="url glko" placeholder="\uc774\ub807\uac8c \ubc88\uc5ed (\uc608: \ud0dc\ud669\ud0dc\ud6c4)" autocomplete="off" enterkeyhint="done"></div>' +
+      '<button class="wide pri" data-act="glAdd">\ubc88\uc5ed \uc9c0\uce68\uc5d0 \ucd94\uac00</button>';
+    pn.scrollTop = 0;
+  }
+  function srcPaint() {
+    if (!srcSel) return;
+    var a = Math.min(srcSel.a, srcSel.b), b = Math.max(srcSel.a, srcSel.b);
+    [].forEach.call(pn.querySelectorAll('[data-act=srcTok]'), function (x) { var i = +x.dataset.i; x.classList.toggle('sel', a >= 0 && i >= a && i <= b); });
+    var term = a >= 0 ? srcSel.toks.slice(a, b + 1).join('').trim() : '';
+    var gs = pn.querySelector('.glsrc'), gk = pn.querySelector('.glko'); if (gs) gs.value = term;
+    if (gk && term) { var cur = glossOf()[term]; if (cur) gk.value = cur; }
+  }
+  function glossOf() { var o = {}; String((cfg() || {}).g || '').split(/\n+/).forEach(function (l) { var m = l.split('='); if (m.length >= 2 && m[0].trim()) o[m[0].trim()] = m.slice(1).join('=').trim(); }); return o; }
+  function glossAdd(src, ko) {
+    var C = cfg() || {}, rows = String(C.g || '').split(/\n+/).filter(function (l) { return l.trim() && l.split('=')[0].trim() !== src; });
+    rows.push(src + '=' + ko);
+    rows.sort(function (x, y) { return y.split('=')[0].length - x.split('=')[0].length; }); // \uae34 \ub9d0 \uba3c\uc800 (\u592a\u7687\u592a\u540e\uac00 \u592a\u540e\ubcf4\ub2e4 \uc55e\uc5d0)
+    C.g = rows.join('\n'); gset('cfg', C);
   }
   function itemOf(node) { for (var i = 0; i < chapters.length; i++) if (chapters[i].sec.contains(node)) return chapters[i]; return null; }
   function setPara(it, p, text) {
@@ -2941,6 +2991,24 @@
     if (name === 'reset') { prefs = fill({ v: 2 }); savePrefs(); applyPrefs(); toast('\ubcf4\uae30 \uc124\uc815\uc744 \ucd08\uae30\ud654\ud588\uc5b4\uc694'); return; }
     if (name === 'api') { closeSheet(); window.open(SETTINGS_URL, 'nvtrSettings'); return; }
     if (name === 'paraRetr') { var hp = holdP; closeSheet(); retrParagraph(hp); return; }
+    if (name === 'srcOpen') { var sp = holdP; if (sp) openSrc(sp); return; }
+    if (name === 'srcTok') {
+      if (!srcSel) return; var ti = +t.dataset.i;
+      if (srcSel.a < 0 || srcSel.a !== srcSel.b) { srcSel.a = srcSel.b = ti; } else srcSel.b = ti; // \ucc98\uc74c \ub204\ub978 \uacf3\uc774 \uc2dc\uc791, \ub450 \ubc88\uc9f8\uac00 \ub05d (\uc138 \ubc88\uc9f8\ub294 \uc0c8\ub85c \uc2dc\uc791)
+      srcPaint(); return;
+    }
+    if (name === 'glAdd') {
+      var gsv = (pn.querySelector('.glsrc') || {}).value || '', gkv = (pn.querySelector('.glko') || {}).value || '';
+      gsv = gsv.trim(); gkv = gkv.trim();
+      if (!gsv || !gkv) { toast(gsv ? '\uc5b4\ub5bb\uac8c \ubc88\uc5ed\ud560\uc9c0 \uc801\uc5b4 \uc8fc\uc138\uc694' : '\uc6d0\ubb38\uc5d0\uc11c \ub9d0\uc744 \uace8\ub77c \uc8fc\uc138\uc694'); return; }
+      glossAdd(gsv, gkv);
+      var rp = srcSel && srcSel.p;
+      pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\ubc88\uc5ed \uc9c0\uce68\uc5d0 \ucd94\uac00\ud588\uc5b4\uc694</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
+        '<div class="quote">' + esc(gsv) + ' = ' + esc(gkv) + '</div><p class="hint">\ub2e4\uc74c \ubc88\uc5ed\ubd80\ud130 \uc774\ub300\ub85c \uc62e\uaca8\uc694. \ubc88\uc5ed \uc124\uc815\uc758 \uc6a9\uc5b4\uc9d1\uc5d0\uc11c \uace0\uce58\uac70\ub098 \uc9c0\uc6b8 \uc218 \uc788\uc5b4\uc694.</p>' +
+        (rp ? '<button class="wide pri" data-act="srcRetr">' + I.redo + '\uc774 \ubb38\ub2e8 \uc9c0\uae08 \ub2e4\uc2dc \ubc88\uc5ed</button>' : '') + '<button class="wide" data-act="close">\ub2eb\uae30</button>';
+      return;
+    }
+    if (name === 'srcRetr') { var rp2 = srcSel && srcSel.p; closeSheet(); if (rp2) retrParagraph(rp2); return; }
     if (name === 'paraDelAsk') { // \uc2e4\uc218 \ubc29\uc9c0: \ud55c \ubc88 \ub354 \ub20c\ub7ec\uc57c \uc9c0\uc6c0
       if (t.classList.contains('sure')) { var dp = holdP; holdP = null; closeSheet(); if (dp && delParagraph(dp)) toast('\ubb38\ub2e8\uc744 \uc9c0\uc6e0\uc5b4\uc694'); return; }
       t.classList.add('sure'); t.innerHTML = I.x + '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694'; buzz(); return;
