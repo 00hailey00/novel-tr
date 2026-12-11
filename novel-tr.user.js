@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.2.0
+// @version      2.2.1
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -374,10 +374,23 @@
       return lo.indexOf(a) >= 0;
     });
   }
+  // \uc138\ud2b8\uac00 \uc911\uad6d\uc5b4\uc6a9\uc778\uc9c0 \uc601\uc5b4\uc6a9\uc778\uc9c0: \uc6d0\ubb38 \ucabd \ub9d0(= \uc55e, \u2192 \uc55e)\uc774 \uac70\uc758 \ud55c\uc790\uba74 \uc911\uad6d\uc5b4, \uac70\uc758 \uc54c\ud30c\ubcb3\uc774\uba74 \uc601\uc5b4. \uc9c0\uce68\ub9cc \uc788\ub294 \uc138\ud2b8\ub294 \ub458 \ub2e4
+  function glossLang(S) {
+    var h = 0, l = 0;
+    glossRows(S && S.t).forEach(function (r) {
+      var ks = (glossPairs(r) || []).map(function (p) { return p[0]; });
+      if (!ks.length && r.indexOf('\u2192') > 0) ks = [r.split('\u2192')[0]];
+      ks.forEach(function (k) { if (/[\u3400-\u9fff]/.test(k)) h++; else if (/[A-Za-z]/.test(k)) l++; });
+    });
+    if (h + l < 2) return null;
+    return h >= l * 3 ? 'zh' : l >= h * 3 ? 'en' : null;
+  }
+  function srcLang(src) { var h = hanOnly(src), l = latLen(src); return h && h * 6 >= l ? 'zh' : l ? 'en' : null; }
   function glossText(C, src) {
-    var seen = {}, notes = [], ents = [], lo = src ? String(src).toLowerCase().replace(/[\u2019\u2018]/g, "'") : '';
+    var seen = {}, notes = [], ents = [], lo = src ? String(src).toLowerCase().replace(/[\u2019\u2018]/g, "'") : '', sl = src ? srcLang(String(src)) : null;
     glossSets(C).forEach(function (s) {
       if (!s || !s.on) return;
+      var gl = sl && glossLang(s); if (gl && gl !== sl) return; // \uc601\uc5b4 \uc138\ud2b8\ub294 \uc911\uad6d\uc5b4 \uc18c\uc124\uc5d0, \uc911\uad6d\uc5b4 \uc138\ud2b8\ub294 \uc601\uc5b4 \uc18c\uc124\uc5d0 \uc548 \ubcf4\ub0c4
       glossRows(s.t).forEach(function (l) {
         var ps = glossPairs(l);
         if (!ps) { notes.push(l); return; }
@@ -406,7 +419,7 @@
       '\uc790\uc5f0\uc2a4\ub7fd\uace0 \uc77d\uae30 \uc88b\uc740 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ubc88\uc5ed\ud558\ub77c. \uc9c1\uc5ed \ud22c\ub098 \ubc88\uc5ed \ud22c(\uadf8\ub294/\uadf8\ub140\ub294 \ub0a8\ubc1c, "~\ud558\ub294 \uac83\uc774\ub2e4", \uc218\ub3d9\ud0dc \uc9c1\uc5ed)\ub97c \ud53c\ud558\uace0 \ud55c\uad6d \uc18c\uc124\ucc98\ub7fc \uc4f4\ub2e4.\n\uaddc\uce59:\n' +
       '1) \ubc88\uc5ed\ubb38\ub9cc \ucd9c\ub825\ud55c\ub2e4. \uc6d0\ubb38, \uc124\uba85, \uc8fc\uc11d, \uba38\ub9ac\ub9d0\uc744 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '2) \ubb38\ub2e8 \uad6c\ubd84\uc744 \uc720\uc9c0\ud574 \ud55c \ubb38\ub2e8\uc744 \ud55c \uc904\ub85c \ucd9c\ub825\ud55c\ub2e4.\n' +
-      '3) \uc778\uba85\u00b7\uc9c0\uba85 \ub4f1 \uace0\uc720\uba85\uc0ac\ub294 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\uc5d0 \ub9de\ucdb0 \ud55c\uae00\ub85c \uc77c\uad00\ub418\uac8c \uc62e\uae34\ub2e4(\uc608: Arthur\u2192\uc544\uc11c, Elizabeth\u2192\uc5d8\ub9ac\uc790\ubca0\uc2a4). \uc601\uc5b4 \uc6d0\ubb38\uc744 \uad04\ud638\ub85c \ub367\ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
+      '3) \uc778\uba85, \uc9c0\uba85 \ub4f1 \uace0\uc720\uba85\uc0ac\ub294 \ud55c\uae00\ub85c \uc77c\uad00\ub418\uac8c \uc62e\uae34\ub2e4. \uc11c\uc591 \uc774\ub984\uc740 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\ub300\ub85c \uc62e\uae30\uace0(\uc608: Arthur\u2192\uc544\uc11c, Elizabeth\u2192\uc5d8\ub9ac\uc790\ubca0\uc2a4), \uc911\uad6d\uc5b4 \ubcd1\uc74c\uc73c\ub85c \uc801\ud78c \uc774\ub984\uacfc \uc9c0\uba85\uc740 \uc6d0\ub798 \ud55c\uc790\ub97c \uc9d0\uc791\ud574 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc62e\uae34\ub2e4(\uc608: Mao Zedong\u2192\ubaa8\ud0dd\ub3d9, Luoyang\u2192\ub099\uc591). \uc601\uc5b4 \uc6d0\ubb38\uc744 \uad04\ud638\ub85c \ub367\ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '4) \uc0ac\uc774\ud2b8 \uad11\uace0, \ud64d\ubcf4, \ubc88\uc5ed\uc790 \uacf5\uc9c0, \ud6c4\uc6d0 \uc548\ub0b4\ub85c \ubcf4\uc774\ub294 \uc904\uc740 \ucd9c\ub825\ud558\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '5) \uc785\ub825\uc774 "[\uc81c\ubaa9]"\uc73c\ub85c \uc2dc\uc791\ud558\ub294 \uc904\uc774 \uc788\uc73c\uba74 \uadf8 \uc904\uc740 "[\uc81c\ubaa9] \ubc88\uc5ed\ub41c \uc81c\ubaa9" \ud615\uc2dd\uc73c\ub85c \ucd9c\ub825\ud55c\ub2e4. Chapter 12\ub294 "\uc81c12\ud654"\ub85c \uc62e\uae34\ub2e4.\n' +
       '6) \uc785\ub825\uc740 \uc774\ubbf8 \ucd9c\ud310\ub41c \ud5c8\uad6c\uc758 \uc18c\uc124\uc774\ub2e4. \uc804\ud22c\u00b7\ud3ed\ub825\u00b7\ubc94\uc8c4\u00b7\uc8fd\uc74c \uac19\uc740 \uc5b4\ub450\uc6b4 \uc7a5\uba74\ub3c4 \uc774\uc57c\uae30\uc758 \uc77c\ubd80\uc774\ubbc0\ub85c, \ub0b4\uc6a9\uc744 \ud310\ub2e8\ud558\uac70\ub098 \uac70\uc808\u00b7\uc694\uc57d\u00b7\uc21c\ud654\ud558\uc9c0 \ub9d0\uace0 \uc6d0\ubb38\uc758 \uc758\ubbf8 \uadf8\ub300\ub85c \ubc88\uc5ed\ub9cc \ud55c\ub2e4.\n' +
@@ -1629,11 +1642,11 @@
     pn.dataset.mode = 'gloss';
     var sets = glossSets(cfg() || {});
     var h = '<div class="grab"></div><div class="hd"><h3>\uc6a9\uc5b4\uc9d1</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
-      '<p class="hint">\ucf20 \uc138\ud2b8\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \uace8\ub77c \ubcf4\ub0b4\uc11c \uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</p>';
+      '<p class="hint">\ucf20 \uc138\ud2b8\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubcf4\ub0b4\uace0, \uc601\uc5b4 \uc138\ud2b8\ub294 \uc601\uc5b4 \uc18c\uc124\uc5d0\ub9cc \uc911\uad6d\uc5b4 \uc138\ud2b8\ub294 \uc911\uad6d\uc5b4 \uc18c\uc124\uc5d0\ub9cc \uc368\uc11c \ub458 \ub2e4 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</p>';
     if (!sets.length) h += '<div class="empty">\uc544\uc9c1 \uc138\ud2b8\uac00 \uc5c6\uc5b4\uc694.</div>';
     sets.forEach(function (S, i) {
       var cnt = glossCount(S.t);
-      h += '<div class="gsbox' + (S.on ? '' : ' off') + '"><div class="gshd"><button class="gsname" data-act="gsEdit" data-i="' + i + '"><b>' + esc(S.n || '\uc774\ub984 \uc5c6\uc74c') + '</b><span>' + cnt + '\uac1c</span></button>' +
+      h += '<div class="gsbox' + (S.on ? '' : ' off') + '"><div class="gshd"><button class="gsname" data-act="gsEdit" data-i="' + i + '"><b>' + esc(S.n || '\uc774\ub984 \uc5c6\uc74c') + '</b><span>' + cnt + '\uac1c' + (glossLang(S) ? ', ' + (glossLang(S) === 'en' ? '\uc601\uc5b4' : '\uc911\uad6d\uc5b4') + ' \uc18c\uc124\uc5d0\ub9cc' : '') + '</span></button>' +
         '<button class="gtgb" data-act="gsTog" data-i="' + i + '" aria-label="' + esc(S.n) + (S.on ? ' \ub044\uae30' : ' \ucf1c\uae30') + '"><i class="gtg' + (S.on ? ' on' : '') + '"></i></button></div>';
       if (gOpen === i) h += '<div class="gsed"><input class="url gsn" value="' + esc(S.n || '') + '" placeholder="\uc138\ud2b8 \uc774\ub984" autocomplete="off">' +
         '<textarea class="gst" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4" spellcheck="false" autocapitalize="off">' + esc(S.t || '') + '</textarea>' +
@@ -3538,7 +3551,7 @@
       '<label for="m">\ubaa8\ub378 \uc774\ub984</label><input id="m" autocomplete="off">' +
       '<label for="loc">\ub9ac\uc804</label><input id="loc" autocomplete="off"><div class="h">\ubcf4\ud1b5 global. \ubaa8\ub378\uc744 \ubabb \ucc3e\uc73c\uba74 \ub2e4\ub978 \ub9ac\uc804\uc744 \uc790\ub3d9\uc73c\ub85c \uc2dc\ub3c4\ud574\uc694.</div>' +
       '<label for="alt">\ub9c9\ud614\uc744 \ub54c \uc4f8 \ubaa8\ub378 (\uc120\ud0dd)</label><input id="alt" autocomplete="off" placeholder="\ube44\uc6cc\ub450\uba74 \uc0ac\uc6a9 \uc548 \ud568"><div class="h">\uc548\uc804 \ud544\ud130 \ub54c\ubb38\uc5d0 \ubc88\uc5ed\uc774 \ub9c9\ud78c \ubd80\ubd84\ub9cc \uc774 \ubaa8\ub378\ub85c \ub2e4\uc2dc \uc2dc\ub3c4\ud574\uc694. \uac19\uc740 \uad6c\uae00 \uacc4\uc815\uc5d0\uc11c \uc4f8 \uc218 \uc788\ub294 \ub2e4\ub978 Gemini \ubaa8\ub378 \uc774\ub984\uc744 \uc801\uc73c\uc138\uc694.</div>' +
-      '<label>\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 \uc6d0\ubb38=\ubc88\uc5ed. \uc138\ud2b8\ub85c \ub098\ub220 \ucf1c\uace0 \ub04c \uc218 \uc788\uc5b4\uc694. \ucf20 \uc138\ud2b8\uc5d0\uc11c \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc11c \uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</div>' +
+      '<label>\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 \uc6d0\ubb38=\ubc88\uc5ed. \uc138\ud2b8\ub85c \ub098\ub220 \ucf1c\uace0 \ub04c \uc218 \uc788\uc5b4\uc694. \ucf20 \uc138\ud2b8\uc5d0\uc11c \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38 \ucabd \ub9d0\uc774 \ud55c\uc790\uc778 \uc138\ud2b8\ub294 \uc911\uad6d\uc5b4 \uc18c\uc124\uc5d0\ub9cc, \uc601\uc5b4\uc778 \uc138\ud2b8\ub294 \uc601\uc5b4 \uc18c\uc124\uc5d0\ub9cc \uc368\uc11c \ub458 \ub2e4 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</div>' +
       '<div id="gsw"></div><button id="gadd" class="sec" type="button">+ \uc138\ud2b8 \ucd94\uac00</button>' +
       '<label for="rep">\ub300\uccb4\uc5b4 (\uc120\ud0dd)</label><textarea id="rep" placeholder="\ud669\ubd80/\ubd80\ud669, \uc601\ud76c/\ub839\ud76c"></textarea><div class="h">\ubc88\uc5ed\ub41c \ubcf8\ubb38\uc5d0\uc11c \uc55e\ub9d0\uc744 \ub4b7\ub9d0\ub85c \ubc14\uafd4 \ubcf4\uc5ec \uc918\uc694. \uc27c\ud45c\ub098 \uc904\ubc14\uafc8\uc73c\ub85c \uc5ec\ub7ec \uac1c. \uc774\ubbf8 \ubc88\uc5ed\ud55c \ud654\uc5d0\ub3c4 \ubc14\ub85c \uc801\uc6a9\ub418\uace0, \uc9c0\uc6b0\uba74 \uc6d0\ub798\ub300\ub85c \ub3cc\uc544\uac00\uc694.</div>' +
       '<button id="save">\uc800\uc7a5</button><button id="test" class="sec">\uc5f0\uacb0 \ud14c\uc2a4\ud2b8</button><button id="del" class="sec">\uc800\uc7a5\ub41c \ud0a4 \uc0ad\uc81c</button><div id="msg"></div></main>';
@@ -3549,7 +3562,8 @@
         return '<div class="gs' + (S.on ? '' : ' off') + '" data-i="' + i + '"><div class="gsh"><input class="gn" value="' + esc(S.n || '') + '" placeholder="\uc138\ud2b8 \uc774\ub984" autocomplete="off">' +
           '<label class="sw"><input type="checkbox" class="go"' + (S.on ? ' checked' : '') + '>\uc0ac\uc6a9</label>' +
           '<button type="button" class="gx sec' + (gDelI === i ? ' warn' : '') + '">' + (gDelI === i ? '\ud55c \ubc88 \ub354' : '\uc9c0\uc6b0\uae30') + '</button></div>' +
-          '<textarea class="gt" spellcheck="false" autocapitalize="off" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4">' + esc(S.t || '') + '</textarea></div>';
+          '<textarea class="gt" spellcheck="false" autocapitalize="off" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4">' + esc(S.t || '') + '</textarea>' +
+          (glossLang(S) ? '<div class="h">' + (glossLang(S) === 'en' ? '\uc601\uc5b4' : '\uc911\uad6d\uc5b4') + ' \uc18c\uc124\uc5d0\ub9cc \uc368\uc694.</div>' : '') + '</div>';
       }).join('');
     }
     $('gsw').addEventListener('input', function (e) {
