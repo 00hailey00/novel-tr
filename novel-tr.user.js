@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.2.2
+// @version      2.2.3
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -411,7 +411,9 @@
   }
   function saveNames(wid, map, force) {
     if (!wid || !map) return 0; var L = libAll(), w = L[wid] || (L[wid] = { id: wid, read: {} }); w.names = w.names || {}; var n = 0;
-    Object.keys(map).forEach(function (k) { var v = String(map[k] || '').trim(); k = k.trim(); if (!k || !v || !/[\u3400-\u9fff]/.test(k) || !/[\uac00-\ud7a3]/.test(v) || k.length > 8 || v.length > 12) return; if (force || !w.names[k]) { if (w.names[k] !== v) n++; w.names[k] = v; } });
+    Object.keys(map).forEach(function (k) { var v = String(map[k] || '').trim(); k = k.trim(); if (!k || !v || !/[\uac00-\ud7a3]/.test(v) || v.length > 12) return;
+      var hanK = /[\u3400-\u9fff]/.test(k) && k.length <= 8, latK = /^[A-Z][A-Za-z'\u2019\-]*( [A-Z][A-Za-z'\u2019\-]*){0,3}$/.test(k) && k.length <= 30; // \ud55c\uc790 \uc774\ub984, \ub610\ub294 \uc601\uc5b4 \uc18c\uc124\uc758 \uc774\ub984(Arthur, Kang Yu Yi)
+      if (!hanK && !latK) return; if (force || !w.names[k]) { if (w.names[k] !== v) n++; w.names[k] = v; } });
     if (n) gset('lib', L); return n;
   }
   function sysPrompt(C, wid, src) {
@@ -1756,14 +1758,17 @@
     if (!it || !it.v) return;
     btn && (btn.disabled = true, btn.classList.add('busy')); toast('\uc778\ubb3c \uc774\ub984\uc744 \ud655\uc778\ud558\ub294 \uc911');
     var known = namesText(it.ch.id);
-    var isEn = langOf(it.ch.lines.slice(0, 40).join(' ')) === 'en';
-    var sys = isEn ? '\ub108\ub294 \uc601\uc5b4 \uc18c\uc124\uc758 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. [\uc6d0\ubb38]\uc5d0 \ub098\uc624\ub294 \uc0ac\ub78c \uc774\ub984\uc744 \ubaa8\ub450 \ucc3e\uc544 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\uc5d0 \ub9de\ub294 \ud55c\uae00 \ud45c\uae30\ub97c \uc815\ud55c\ub2e4(\uc608: Arthur\u2192\uc544\uc11c, Elizabeth\u2192\uc5d8\ub9ac\uc790\ubca0\uc2a4). ' +
-      '\uadf8\ub9ac\uace0 [\ubc88\uc5ed]\uc5d0\uc11c \uadf8 \uc0ac\ub78c\uc774 \ub2e4\ub978 \ud45c\uae30(\ub2e4\ub978 \uc74c\ucc28, \uc624\ud0c0, \uc601\uc5b4 \uadf8\ub300\ub85c \ub4f1)\ub85c \uc4f0\uc778 \uacf3\uc744 \ucc3e\ub294\ub2e4. \ubc88\uc5ed\ubb38\uc5d0 \uc2e4\uc81c\ub85c \uc788\ub294 \uc798\ubabb\ub41c \ud45c\uae30\ub9cc wrong\uc5d0 \ub123\ub294\ub2e4. ' +
-      '\uc124\uba85 \uc5c6\uc774 JSON \ud55c \uc904\ub9cc \ucd9c\ub825\ud55c\ub2e4: {"names":[{"zh":"Arthur","ko":"\uc544\uc11c","wrong":["\uc544\ub354"]}]}' + (known ? '\n\n\uc774\ubbf8 \uc815\ud574 \ub454 \ud45c\uae30(\uadf8\ub300\ub85c \ub530\ub978\ub2e4):\n' + known : '')
+    var srcL = (await srcLinesOf(it)) || []; // \uc800\uc7a5\ub41c \ubc88\uc5ed\uc73c\ub85c\ub9cc \uc5f0 \ud654\ub294 \uc6d0\ubb38\uc744 \ub2e4\uc2dc \ubc1b\uc544 \uc634
+    var isEn = langOf(srcL.slice(0, 40).join(' ')) === 'en';
+    var sys = isEn ? '\ub108\ub294 \uc601\uc5b4 \uc18c\uc124\uc758 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. [\uc6d0\ubb38]\uc5d0 \ub098\uc624\ub294 \uc0ac\ub78c \uc774\ub984\uc744 \ubaa8\ub450 \ucc3e\uc544 \ud55c\uae00 \ud45c\uae30\ub97c \uc815\ud55c\ub2e4. ' +
+      '\uc11c\uc591 \uc774\ub984\uc740 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\ub300\ub85c \uc4f4\ub2e4(\uc608: Arthur\u2192\uc544\uc11c, Elizabeth\u2192\uc5d8\ub9ac\uc790\ubca0\uc2a4). \uc911\uad6d\uc5b4 \ubcd1\uc74c\uc73c\ub85c \uc801\ud78c \uc774\ub984\uc740 \uc6d0\ub798 \ud55c\uc790\ub97c \uc9d0\uc791\ud574 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc4f0\uace0, \uc911\uad6d\uc5b4 \ubc1c\uc74c\ub300\ub85c \uc74c\ucc28\ud558\uc9c0 \uc54a\ub294\ub2e4(\uc608: Mao Zedong\u2192\ubaa8\ud0dd\ub3d9, Cao Cao\u2192\uc870\uc870, Zhen Huan\u2192\uacac\ud658\uc774\uc9c0 \ub9c8\uc624\uca4c\ub465, \ucc28\uc624\ucc28\uc624, \uc804\ud658\uc774 \uc544\ub2c8\ub2e4). ' +
+      '[\ubc88\uc5ed]\uc5d0 \uc774\ubbf8 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc4f4 \ud45c\uae30\uac00 \uc788\uc73c\uba74 \uadf8 \ud45c\uae30\ub97c \ub530\ub978\ub2e4. ' +
+      '\uadf8\ub9ac\uace0 [\ubc88\uc5ed]\uc5d0\uc11c \uadf8 \uc0ac\ub78c\uc774 \ub2e4\ub978 \ud45c\uae30(\uc911\uad6d\uc5b4 \ubc1c\uc74c \uc74c\ucc28, \ub2e4\ub978 \uc74c\ucc28, \uc624\ud0c0, \uc601\uc5b4 \uadf8\ub300\ub85c \ub4f1)\ub85c \uc4f0\uc778 \uacf3\uc744 \ucc3e\ub294\ub2e4. \ubc88\uc5ed\ubb38\uc5d0 \uc2e4\uc81c\ub85c \uc788\ub294 \uc798\ubabb\ub41c \ud45c\uae30\ub9cc wrong\uc5d0 \ub123\ub294\ub2e4. ' +
+      '\uc124\uba85 \uc5c6\uc774 JSON \ud55c \uc904\ub9cc \ucd9c\ub825\ud55c\ub2e4: {"names":[{"zh":"Mao Zedong","ko":"\ubaa8\ud0dd\ub3d9","wrong":["\ub9c8\uc624\uca4c\ub465"]}]}' + (known ? '\n\n\uc774\ubbf8 \uc815\ud574 \ub454 \ud45c\uae30(\uadf8\ub300\ub85c \ub530\ub978\ub2e4):\n' + known : '')
       : '\ub108\ub294 \uc911\uad6d\uc5b4 \uc18c\uc124\uc758 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. [\uc6d0\ubb38]\uc5d0 \ub098\uc624\ub294 \uc0ac\ub78c \uc774\ub984(\uc131+\uc774\ub984, \uc774\ub984, \ud638\uce6d\ucc98\ub7fc \uc4f0\uc778 \uc774\ub984)\uc744 \ubaa8\ub450 \ucc3e\uc544 \ud55c\uad6d \ud55c\uc790\uc74c \ud45c\uae30\ub97c \uc815\ud55c\ub2e4(\uc608: \u5433\u79cb\u82f1\u2192\uc624\ucd94\uc601, \u5468\u5bb6\u68df\u2192\uc8fc\uac00\ub3d9). ' +
       '\uadf8\ub9ac\uace0 [\ubc88\uc5ed]\uc5d0\uc11c \uadf8 \uc0ac\ub78c\uc774 \ub2e4\ub978 \ud45c\uae30(\uc911\uad6d\uc5b4 \ubc1c\uc74c \uc74c\ucc28, \uc798\ubabb \uc77d\uc740 \ud55c\uc790\uc74c, \uc624\ud0c0 \ub4f1)\ub85c \uc4f0\uc778 \uacf3\uc744 \ucc3e\ub294\ub2e4. \ubc88\uc5ed\ubb38\uc5d0 \uc2e4\uc81c\ub85c \uc788\ub294 \uc798\ubabb\ub41c \ud45c\uae30\ub9cc wrong\uc5d0 \ub123\ub294\ub2e4. ' +
       '\uc124\uba85 \uc5c6\uc774 JSON \ud55c \uc904\ub9cc \ucd9c\ub825\ud55c\ub2e4: {"names":[{"zh":"\u5433\u79cb\u82f1","ko":"\uc624\ucd94\uc601","wrong":["\uc6b0\ucd94\uc789"]}]}' + (known ? '\n\n\uc774\ubbf8 \uc815\ud574 \ub454 \ud45c\uae30(\uadf8\ub300\ub85c \ub530\ub978\ub2e4):\n' + known : '');
-    var prompt = '[\uc6d0\ubb38]\n' + it.ch.lines.join('\n').slice(0, 14000) + '\n\n[\ubc88\uc5ed]\n' + it.v.lines.join('\n').slice(0, 16000);
+    var prompt = '[\uc6d0\ubb38]\n' + srcL.join('\n').slice(0, 14000) + '\n\n[\ubc88\uc5ed]\n' + it.v.lines.join('\n').slice(0, 16000);
     try {
       var raw = await callApi(prompt, 0.1, sys), j;
       try { j = JSON.parse(raw.replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/, '$1')); } catch (e) { throw new Error('\ub2f5\uc744 \uc77d\uc9c0 \ubabb\ud588\uc5b4\uc694'); }
@@ -1795,8 +1800,8 @@
   function openNames(id) {
     var N = namesOf(id); workId0 = id; pn.dataset.mode = 'names';
     var h = '<div class="grab"></div><div class="hd"><button class="bk" data-act="namesBack" data-id="' + esc(id) + '" aria-label="\ub4a4\ub85c">' + I.back + '</button><h3>\uc778\ubb3c \uc774\ub984</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
-      '<p class="hint">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 "\ud55c\uc790=\ud55c\uae00"\ub85c \uc801\uc5b4\uc694. \ubc88\uc5ed\ud560 \ub54c \uc774 \ud45c\uae30\ub97c \uadf8\ub300\ub85c \uc368\uc694.</p>' +
-      '<textarea class="namesin" rows="10" spellcheck="false" placeholder="\u5433\u79cb\u82f1=\uc624\ucd94\uc601">' + esc(Object.keys(N).map(function (k) { return k + '=' + N[k]; }).join('\n')) + '</textarea>' +
+      '<p class="hint">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 "\uc6d0\ubb38 \uc774\ub984=\ud55c\uae00"\ub85c \uc801\uc5b4\uc694. \ubc88\uc5ed\ud560 \ub54c\uc640 \uc778\ubb3c \uc774\ub984 \uad50\uc815\ud560 \ub54c \uc774 \ud45c\uae30\ub97c \uadf8\ub300\ub85c \uc368\uc694.</p>' +
+      '<textarea class="namesin" rows="10" spellcheck="false" placeholder="\u5433\u79cb\u82f1=\uc624\ucd94\uc601&#10;Mao Zedong=\ubaa8\ud0dd\ub3d9">' + esc(Object.keys(N).map(function (k) { return k + '=' + N[k]; }).join('\n')) + '</textarea>' +
       '<button class="wide pri" data-act="namesSave" data-id="' + esc(id) + '">\uc800\uc7a5</button>';
     pn.innerHTML = h; pn.scrollTop = 0; showSheet();
   }
