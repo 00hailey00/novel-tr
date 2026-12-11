@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.9
+// @version      2.2.0
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -361,8 +361,21 @@
   }
   // \ucf20 \uc138\ud2b8\ub9cc \uc500. '='\uac00 \uc5c6\ub294 \uc904(\uc9c0\uce68, \ud654\uc0b4\ud45c \ud45c)\uc740 \uc801\ud78c \uc21c\uc11c \uadf8\ub300\ub85c \ud56d\uc0c1 \ub123\uace0,
   // '\uc6d0\ubb38=\ubc88\uc5ed'\uc740 src\uac00 \uc788\uc73c\uba74 \uadf8 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ub123\uc74c (\uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uc11c\ub85c \uc11e\uc774\uc9c0 \uc54a\uc74c)
+  // \uc6d0\ubb38\uc5d0 \uadf8 \ub9d0\uc774 \ub098\uc624\ub294\uc9c0. 'Empress Dowager / Taihou'\ucc98\ub7fc /\ub85c \uc801\uc740 \uac74 \ud558\ub098\ub77c\ub3c4 \ub098\uc624\uba74 \ub428, \uad04\ud638 \uc18d \uba54\ubaa8\ub294 \ube8c.
+  // \uc601\uc5b4\ub294 \ub2e8\uc5b4 \ub2e8\uc704\ub85c\ub9cc \ubd04 (He\uac00 the\ub098 she\uc5d0, Lang\uc774 language\uc5d0 \uac78\ub9ac\uc9c0 \uc54a\uac8c)
+  function glossHit(k, lo) {
+    return k.split(/\s*\/\s*/).some(function (a) {
+      a = a.replace(/[(\uff08][^)\uff09]*[)\uff09]/g, ' ').replace(/[\u2019\u2018]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!a) return false;
+      if (/[a-z]/.test(a) && !/[\u3400-\u9fff]/.test(a)) {
+        var re = new RegExp('(^|[^a-z0-9\u00c0-\u024f])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9\u00c0-\u024f])');
+        return re.test(lo);
+      }
+      return lo.indexOf(a) >= 0;
+    });
+  }
   function glossText(C, src) {
-    var seen = {}, notes = [], ents = [], lo = src ? String(src).toLowerCase() : '';
+    var seen = {}, notes = [], ents = [], lo = src ? String(src).toLowerCase().replace(/[\u2019\u2018]/g, "'") : '';
     glossSets(C).forEach(function (s) {
       if (!s || !s.on) return;
       glossRows(s.t).forEach(function (l) {
@@ -370,7 +383,7 @@
         if (!ps) { notes.push(l); return; }
         ps.forEach(function (p) {
           if (seen[p[0]]) return; seen[p[0]] = 1;
-          if (src && lo.indexOf(p[0].toLowerCase()) < 0) return;
+          if (src && !glossHit(p[0], lo)) return;
           ents.push(p[0] + '=' + p[1]);
         });
       });
