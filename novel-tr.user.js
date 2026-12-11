@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.7
+// @version      2.1.8
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -335,6 +335,31 @@
   }
   // \uc791\ud488\ubcc4 \uc778\ubb3c \uc774\ub984\ud45c: { \ud55c\uc790: \ud55c\uae00 } \u2014 \ubc88\uc5ed\ud560 \ub54c \uc9c0\uc2dc\ubb38\uc5d0 \ub123\uc5b4 \uac19\uc740 \uc774\ub984\uc744 \ub298 \uac19\uc740 \ud45c\uae30\ub85c
   function namesOf(wid) { var w = wid && libAll()[wid]; return (w && w.names) || {}; }
+  // \uc6a9\uc5b4\uc9d1 \uc138\ud2b8: [{n: \uc774\ub984, on: \ucf1c\uc9d0, t: '\uc6d0\ubb38=\ubc88\uc5ed' \uc904\ub4e4}]. \uc608\uc804\uc758 \ud55c \uce78\uc9dc\ub9ac \uc6a9\uc5b4\uc9d1(C.g)\uc740 '\uae30\ubcf8' \uc138\ud2b8\ub85c \uc62e\uae40
+  function glossSets(C) {
+    C = C || {};
+    if (Array.isArray(C.gs)) return C.gs;
+    return C.g ? [{ n: '\uae30\ubcf8', on: 1, t: C.g }] : [];
+  }
+  function glossRows(t) { return String(t || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean); }
+  function glossKey(l) { return l.indexOf('=') > 0 ? l.split('=')[0].trim() : ''; }
+  function glossSort(rows) { // \uae34 \ub9d0 \uba3c\uc800 (\u592a\u7687\u592a\u540e\uac00 \u592a\u540e\ubcf4\ub2e4, Grand Empress Dowager\uac00 Empress Dowager\ubcf4\ub2e4 \uc55e\uc5d0)
+    return rows.map(function (l, i) { return [l, i]; }).sort(function (a, b) { return (glossKey(b[0]).length - glossKey(a[0]).length) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
+  }
+  // \ucf20 \uc138\ud2b8\ub9cc, \uadf8\ub9ac\uace0 src\uac00 \uc788\uc73c\uba74 \uadf8 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubcf4\ub0c4 (\uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uc11c\ub85c \uc11e\uc774\uc9c0 \uc54a\uc74c)
+  function glossText(C, src) {
+    var seen = {}, rows = [], lo = src ? String(src).toLowerCase() : '';
+    glossSets(C).forEach(function (s) {
+      if (!s || !s.on) return;
+      glossRows(s.t).forEach(function (l) {
+        var k = glossKey(l);
+        if (k) { if (seen[k]) return; seen[k] = 1; if (src && lo.indexOf(k.toLowerCase()) < 0) return; }
+        rows.push(l);
+      });
+    });
+    return glossSort(rows).join('\n');
+  }
+  function glossSave(C, sets) { C.gs = sets; delete C.g; gset('cfg', C); }
   function namesText(wid, src) { // src\uac00 \uc788\uc73c\uba74 \uadf8 \uae00\uc5d0 \ub098\uc624\ub294 \uc774\ub984\ub9cc (\uc694\uccad\uc774 \uc9e7\uc544\uc838 \ube68\ub77c\uc9d0)
     var N = namesOf(wid), ks = Object.keys(N);
     if (src) ks = ks.filter(function (k) { return src.indexOf(k) >= 0; }); else ks = ks.slice(-150);
@@ -357,7 +382,7 @@
       '7) \uc785\ub825\ub41c \uc21c\uc11c \uadf8\ub300\ub85c \ud55c \uc904\uc529 \ubc88\uc5ed\ud55c\ub2e4. \ubc88\ud638(1. 2.)\ub97c \ubd99\uc774\uac70\ub098 \uc601\uc5b4 \uc6d0\ubb38\uc744 \ub2e4\uc2dc \uc801\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '8) \uc601\uc5b4\uc5d0\ub294 \uc874\ub313\ub9d0\uc774 \uc5c6\uc73c\ub2c8 \uc778\ubb3c\uc758 \ub098\uc774\u00b7\uc2e0\ubd84\u00b7\uad00\uacc4\ub97c \ubcf4\uace0 \uc874\ub313\ub9d0\uacfc \ubc18\ub9d0\uc744 \uc815\ud574 \uc77c\uad00\ub418\uac8c \uc4f4\ub2e4. \ub300\uc0ac\uc758 \ub9d0\ud22c\ub294 \uc778\ubb3c \uc131\uaca9\uc5d0 \ub9de\ucd98\ub2e4.\n' +
       '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \uc601\ubb38=\ud55c\uae00; \uc601\ubb38=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.' +
-      (C.g ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + C.g : '') +
+      (glossText(C, src) ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + glossText(C, src) : '') +
       (wid && namesText(wid, src) ? '\n\n\uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c \uc4f4\ub2e4):\n' + namesText(wid, src) : '');
     return '\ub108\ub294 \uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124 \uc804\ubb38 \ubc88\uc5ed\uac00\ub2e4. \uc785\ub825\uc740 \uc911\uad6d\uc5b4(\ubc88\uccb4 \ub610\ub294 \uac04\uccb4) \uc18c\uc124 \ud55c \ud654\uc758 \ubcf8\ubb38\uc774\uba70 \ud55c \uc904\uc774 \ud55c \ubb38\ub2e8\uc774\ub2e4. ' +
       '\uc790\uc5f0\uc2a4\ub7fd\uace0 \uc77d\uae30 \uc88b\uc740 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ubc88\uc5ed\ud558\ub77c.\n\uaddc\uce59:\n' +
@@ -370,7 +395,7 @@
       '7) \ubb38\ub2e8 \uc21c\uc11c\uac00 \uc5b4\uc0c9\ud558\uac70\ub098 \ub4a4\uc11e\uc5ec \ubcf4\uc5ec\ub3c4 \uace0\uce58\uac70\ub098 \uadf8 \uc0ac\uc2e4\uc744 \uc124\uba85\ud558\uc9c0 \ub9d0\uace0, \uc785\ub825\ub41c \uc21c\uc11c \uadf8\ub300\ub85c \ud55c \uc904\uc529 \ubc88\uc5ed\ud55c\ub2e4. \ubc88\ud638(1. 2.)\ub97c \ubd99\uc774\uac70\ub098 \uc6d0\ubb38 \uc911\uad6d\uc5b4\ub97c \ub2e4\uc2dc \uc801\uc9c0 \uc54a\ub294\ub2e4.' +
       '\n8) \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc62e\uae34\ub2e4(\uc608: \u5433\u79cb\u82f1\u2192\uc624\ucd94\uc601, \u5468\u5bb6\u68df\u2192\uc8fc\uac00\ub3d9). \uc911\uad6d\uc5b4 \ubc1c\uc74c\ub300\ub85c(\uc6b0\ucd94\uc789, \uc800\uc6b0\uc790\ub465 \ub4f1) \uc4f0\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \ud55c\uc790=\ud55c\uae00; \ud55c\uc790=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.' +
-      (C.g ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + C.g : '') +
+      (glossText(C, src) ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + glossText(C, src) : '') +
       (wid && namesText(wid, src) ? '\n\n\uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c \uc4f4\ub2e4):\n' + namesText(wid, src) : '');
   }
   function urlFor(C, loc) {
@@ -1008,6 +1033,7 @@
     next: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
     aa: '<svg viewBox="0 0 24 24"><path d="M3 18l5-12 5 12M4.7 14h6.6M15 18v-5.5a2.5 2.5 0 0 1 5 0V18M15 15h5"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>',
     up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
     down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
@@ -1110,6 +1136,21 @@
     '.rowx .rv{display:flex;align-items:center;gap:4px;color:var(--mut);font-size:15px;min-width:0}',
     '.rowx .rv svg{width:18px;height:18px;flex:none}',
     '.rowx .mutd{color:var(--mut)}',
+    '.gtg{flex:none;position:relative;display:block;width:46px;height:28px;border-radius:14px;background:var(--bd);transition:background .2s}',
+    '.gtg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.2,.8,.2,1)}',
+    '.gtg.on{background:var(--ac)}', '.gtg.on::after{transform:translateX(18px)}',
+    '.gsbox{border:1px solid var(--bd);border-radius:16px;padding:0 14px;margin:0 0 10px;background:color-mix(in srgb,var(--bg) 40%,var(--card))}',
+    '.gshd{display:flex;align-items:center;gap:10px;min-height:58px}',
+    '.gsname{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;text-align:left;padding:10px 0}', '.gsname b{font-size:15.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}', '.gsname span{font-size:13px;color:var(--mut);flex:none}',
+    '.gsbox.off .gsname b{color:var(--mut)}', '.gtgb{padding:8px 0 8px 8px}',
+    '.gsed{padding:0 0 14px;display:flex;flex-direction:column;gap:8px}', '.gsed .url{flex:none}',
+    '.gst{width:100%;box-sizing:border-box;min-height:160px;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:15px/1.6 var(--ui);resize:vertical;-webkit-user-select:text;user-select:text}',
+    '.gsbt{display:flex;gap:8px}', '.pn .gsbt .wide{margin:0;flex:1}', '.pn .wide.warn{color:#d9534f;border-color:#d9534f}',
+    '.gchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}',
+    '.gchips button{display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--bd);font-size:14px;color:var(--fg)}',
+    '.gchips button svg{width:16px;height:16px}', '.gchips button.off{color:var(--mut)}',
+    '.gchips button.on{background:var(--ac);border-color:var(--ac);color:#fff}',
+    '.glnew{margin:0 0 10px}', '.glnew[hidden]{display:none}',
     '.tg{flex:none;position:relative;width:46px;height:28px;border-radius:14px;background:var(--bd);transition:background .2s}',
     '.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s cubic-bezier(.2,.8,.2,1)}',
     '.tg.on{background:var(--ac)}',
@@ -1399,6 +1440,7 @@
       '<button class="rowx" data-act="autoNext"><span>\uc774\uc5b4 \ubcf4\uae30</span><i class="tg" data-k="auto"></i></button>' +
       '<div class="rowx"><span>\ubbf8\ub9ac \ubc88\uc5ed</span><div class="seg"><button data-act="pre" data-v="0">\ub054</button><button data-act="pre" data-v="1">\uc55e\ubd80\ubd84</button><button data-act="pre" data-v="2">\uc804\uccb4</button></div></div></div>';
     h += '<div class="grpbox lnk"><button class="rowx" data-act="retrans"><span>\uc774 \ud654 \ub2e4\uc2dc \ubc88\uc5ed</span>' + I.next + '</button>' +
+      '<button class="rowx" data-act="gloss"><span>\uc6a9\uc5b4\uc9d1</span>' + I.next + '</button>' +
       '<button class="rowx" data-act="api"><span>\ubc88\uc5ed \uc124\uc815</span>' + I.next + '</button>' +
       '<button class="rowx" data-act="reset"><span class="mutd">\ubcf4\uae30 \uc124\uc815 \ucd08\uae30\ud654</span></button></div>';
     pn.innerHTML = h;
@@ -1511,8 +1553,15 @@
       '<div class="quote small">' + esc(p.textContent) + '</div>' +
       '<p class="hint">' + (en ? '\ub2e8\uc5b4' : '\uae00\uc790') + '\ub97c \ub20c\ub7ec \uc2dc\uc791\uacfc \ub05d\uc744 \uace0\ub974\uba74 \uadf8 \ub9d0\uc774 \uc544\ub798\uc5d0 \ub4e4\uc5b4\uac00\uc694.</p>' +
       '<div class="glrow"><input class="url glsrc" placeholder="\uc6d0\ubb38 \ub9d0 (\uc608: ' + (en ? 'Empress Dowager' : '\u592a\u7687\u592a\u540e') + ')" autocomplete="off" autocapitalize="off" spellcheck="false"><input class="url glko" placeholder="\uc774\ub807\uac8c \ubc88\uc5ed (\uc608: ' + (en ? '\ud0dc\ud6c4' : '\ud0dc\ud669\ud0dc\ud6c4') + ')" autocomplete="off" enterkeyhint="done"></div>' +
+      setChips() +
       '<button class="wide pri" data-act="glAdd">\ubc88\uc5ed \uc9c0\uce68\uc5d0 \ucd94\uac00</button>';
     pn.scrollTop = 0;
+  }
+  function setChips() { // \ub123\uc744 \uc138\ud2b8 \uace0\ub974\uae30 (\uc138\ud2b8\uac00 \uc5c6\uc73c\uba74 '\uae30\ubcf8' \uc138\ud2b8\ub97c \ub9cc\ub4e4\uc5b4 \ub123\uc74c)
+    var sets = glossSets(cfg() || {}); if (!sets.length) return '';
+    var cur = prefs.gsel >= 0 && prefs.gsel < sets.length ? prefs.gsel : Math.max(0, sets.findIndex(function (S) { return S.on; }));
+    return '<div class="lb">\ub123\uc744 \uc138\ud2b8</div><div class="gchips">' + sets.map(function (S, i) { return '<button data-act="glSet" data-v="' + i + '" class="' + (i === cur ? 'on' : '') + (S.on ? '' : ' off') + '">' + esc(S.n || '\uc774\ub984 \uc5c6\uc74c') + '</button>'; }).join('') +
+      '<button data-act="glSet" data-v="-1">' + I.plus + '\uc0c8 \uc138\ud2b8</button></div><input class="url glnew" placeholder="\uc0c8 \uc138\ud2b8 \uc774\ub984 (\uc608: \uad81\uc911 \uce6d\ud638)" autocomplete="off" hidden>';
   }
   function srcPaint() {
     if (!srcSel) return;
@@ -1521,14 +1570,43 @@
     var term = a >= 0 ? srcSel.toks.slice(a, b + 1).join('').trim() : '';
     if (srcSel.en) term = term.replace(/^[^\w]+|[^\w]+$/g, '').replace(/['\u2019]s$/, ''); // \uc55e\ub4a4 \ub530\uc634\ud45c, \uc27c\ud45c, \ub9c8\uce68\ud45c\uc640 \uc18c\uc720\uaca9 's \ub5bc\uae30
     var gs = pn.querySelector('.glsrc'), gk = pn.querySelector('.glko'); if (gs) gs.value = term;
-    if (gk && term) { var cur = glossOf()[term]; if (cur) gk.value = cur; }
+    var sb = pn.querySelector('[data-act=glSet].on');
+    if (gk && term) { var cur = glossOf(sb ? +sb.dataset.v : 0)[term]; if (cur) gk.value = cur; }
   }
-  function glossOf() { var o = {}; String((cfg() || {}).g || '').split(/\n+/).forEach(function (l) { var m = l.split('='); if (m.length >= 2 && m[0].trim()) o[m[0].trim()] = m.slice(1).join('=').trim(); }); return o; }
-  function glossAdd(src, ko) {
-    var C = cfg() || {}, rows = String(C.g || '').split(/\n+/).filter(function (l) { return l.trim() && l.split('=')[0].trim() !== src; });
-    rows.push(src + '=' + ko);
-    rows.sort(function (x, y) { return y.split('=')[0].length - x.split('=')[0].length; }); // \uae34 \ub9d0 \uba3c\uc800 (\u592a\u7687\u592a\u540e\uac00 \u592a\u540e\ubcf4\ub2e4 \uc55e\uc5d0)
-    C.g = rows.join('\n'); gset('cfg', C);
+  function glossOf(si) { // \uace0\ub978 \uc138\ud2b8\uc5d0 \uc788\uc73c\uba74 \uadf8 \ubc88\uc5ed, \uc5c6\uc73c\uba74 \ub2e4\ub978 \uc138\ud2b8\uc5d0\uc11c
+    var o = {}, sets = glossSets(cfg() || {});
+    sets.forEach(function (s, i) { if (i !== si) glossRows(s.t).forEach(function (l) { var k = glossKey(l); if (k) o[k] = l.slice(l.indexOf('=') + 1).trim(); }); });
+    if (sets[si]) glossRows(sets[si].t).forEach(function (l) { var k = glossKey(l); if (k) o[k] = l.slice(l.indexOf('=') + 1).trim(); });
+    return o;
+  }
+  function glossAdd(src, ko, si, newName) {
+    var C = cfg() || {}, sets = glossSets(C).map(function (x) { return { n: x.n, on: x.on, t: x.t }; });
+    if (si < 0 || !sets[si]) { sets.push({ n: newName || (sets.length ? '\uc0c8 \uc138\ud2b8' : '\uae30\ubcf8'), on: 1, t: '' }); si = sets.length - 1; }
+    var S = sets[si], rows = glossRows(S.t).filter(function (l) { return glossKey(l) !== src; });
+    rows.push(src + '=' + ko); S.t = rows.join('\n');
+    var wasOff = !S.on; S.on = 1; // \ub123\uc740 \ub9d0\uc740 \ubc14\ub85c \uc4f0\uc774\ub3c4\ub85d \uadf8 \uc138\ud2b8\ub97c \ucf2c
+    glossSave(C, sets); prefs.gsel = si; savePrefs();
+    return { name: S.n, wasOff: wasOff };
+  }
+  // \uba54\ub274\uc758 \uc6a9\uc5b4\uc9d1: \uc138\ud2b8\ub9c8\ub2e4 \ucf1c\uace0 \ub044\uae30, \uace0\uce58\uae30, \uc9c0\uc6b0\uae30
+  var gOpen = -1, gDelAsk = -1;
+  function openGloss(keep) {
+    pn.dataset.mode = 'gloss';
+    var sets = glossSets(cfg() || {});
+    var h = '<div class="grab"></div><div class="hd"><h3>\uc6a9\uc5b4\uc9d1</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
+      '<p class="hint">\ucf20 \uc138\ud2b8\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \uace8\ub77c \ubcf4\ub0b4\uc11c \uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</p>';
+    if (!sets.length) h += '<div class="empty">\uc544\uc9c1 \uc138\ud2b8\uac00 \uc5c6\uc5b4\uc694.</div>';
+    sets.forEach(function (S, i) {
+      var cnt = glossRows(S.t).length;
+      h += '<div class="gsbox' + (S.on ? '' : ' off') + '"><div class="gshd"><button class="gsname" data-act="gsEdit" data-i="' + i + '"><b>' + esc(S.n || '\uc774\ub984 \uc5c6\uc74c') + '</b><span>' + cnt + '\uac1c</span></button>' +
+        '<button class="gtgb" data-act="gsTog" data-i="' + i + '" aria-label="' + esc(S.n) + (S.on ? ' \ub044\uae30' : ' \ucf1c\uae30') + '"><i class="gtg' + (S.on ? ' on' : '') + '"></i></button></div>';
+      if (gOpen === i) h += '<div class="gsed"><input class="url gsn" value="' + esc(S.n || '') + '" placeholder="\uc138\ud2b8 \uc774\ub984" autocomplete="off">' +
+        '<textarea class="gst" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4" spellcheck="false" autocapitalize="off">' + esc(S.t || '') + '</textarea>' +
+        '<div class="gsbt"><button class="wide pri" data-act="gsSave" data-i="' + i + '">\uc800\uc7a5</button><button class="wide' + (gDelAsk === i ? ' warn' : '') + '" data-act="gsDel" data-i="' + i + '">' + (gDelAsk === i ? '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694' : '\uc138\ud2b8 \uc9c0\uc6b0\uae30') + '</button></div></div>';
+      h += '</div>';
+    });
+    h += '<button class="wide" data-act="gsNew">' + I.plus + '\uc0c8 \uc138\ud2b8</button>';
+    var st = pn.scrollTop; pn.innerHTML = h; pn.scrollTop = keep ? st : 0;
   }
   function itemOf(node) { for (var i = 0; i < chapters.length; i++) if (chapters[i].sec.contains(node)) return chapters[i]; return null; }
   function setPara(it, p, text) {
@@ -1573,7 +1651,7 @@
     var srcLines = (p._grp >= 0 && it.chunks && it.chunks[p._grp]) || it.ch.lines;
     var C = cfg() || {};
     var sys = '\ub108\ub294 ' + (langOf(srcLines.join(' ')) === 'en' ? '\uc601\uc5b4' : '\uc911\uad6d\uc5b4') + ' \uc6f9\uc18c\uc124 \ubc88\uc5ed \uad50\uc815\uac00\ub2e4. \uc8fc\uc5b4\uc9c4 \uc6d0\ubb38 \uc77c\ubd80\uc640 \ud55c\uad6d\uc5b4 \ubc88\uc5ed \ubb38\ub2e8 \ud558\ub098\ub97c \ubcf4\uace0, \uadf8 \ubb38\ub2e8\uc5d0 \ud574\ub2f9\ud558\ub294 \uc6d0\ubb38 \ubd80\ubd84\uc744 \ucc3e\uc544 \ub354 \uc815\ud655\ud558\uace0 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ub2e4\uc2dc \ubc88\uc5ed\ud55c\ub2e4. \ub2e4\uc2dc \ubc88\uc5ed\ud55c \ubb38\ub2e8 \ud558\ub098\ub9cc \ucd9c\ub825\ud558\uace0 \uc124\uba85\uc740 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
-      (C.g ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + C.g : '') + (namesText(it.ch.id) ? '\n\n\uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c):\n' + namesText(it.ch.id) : '');
+      (glossText(C, srcLines.join('\n')) ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + glossText(C, srcLines.join('\n')) : '') + (namesText(it.ch.id) ? '\n\n\uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c):\n' + namesText(it.ch.id) : '');
     var prompt = '[\uc6d0\ubb38]\n' + srcLines.join('\n') + '\n\n[\ud604\uc7ac \ubc88\uc5ed \ubb38\ub2e8]\n' + p.textContent;
     p.classList.add('busy');
     try {
@@ -2992,6 +3070,31 @@
     if (name === 'reset') { prefs = fill({ v: 2 }); savePrefs(); applyPrefs(); toast('\ubcf4\uae30 \uc124\uc815\uc744 \ucd08\uae30\ud654\ud588\uc5b4\uc694'); return; }
     if (name === 'api') { closeSheet(); window.open(SETTINGS_URL, 'nvtrSettings'); return; }
     if (name === 'paraRetr') { var hp = holdP; closeSheet(); retrParagraph(hp); return; }
+    if (name === 'gloss') { gOpen = -1; gDelAsk = -1; openGloss(); if (!app.classList.contains('sheet')) showSheet(); return; }
+    if (name === 'gsTog' || name === 'gsEdit' || name === 'gsSave' || name === 'gsDel' || name === 'gsNew') {
+      var GC = cfg() || {}, GS = glossSets(GC).map(function (x) { return { n: x.n, on: x.on, t: x.t }; }), gi = +t.dataset.i;
+      if (name === 'gsTog') { GS[gi].on = GS[gi].on ? 0 : 1; glossSave(GC, GS); toast(GS[gi].n + ' \uc138\ud2b8\ub97c ' + (GS[gi].on ? '\ucf30\uc5b4\uc694' : '\uaed0\uc5b4\uc694')); }
+      else if (name === 'gsEdit') { gOpen = gOpen === gi ? -1 : gi; gDelAsk = -1; }
+      else if (name === 'gsSave') {
+        GS[gi].n = (pn.querySelector('.gsn').value || '').trim() || GS[gi].n || '\uc774\ub984 \uc5c6\uc74c';
+        GS[gi].t = glossRows(pn.querySelector('.gst').value).join('\n');
+        glossSave(GC, GS); gOpen = -1; toast('\uc800\uc7a5\ud588\uc5b4\uc694');
+      }
+      else if (name === 'gsDel') {
+        if (gDelAsk !== gi) gDelAsk = gi;
+        else { var dn = GS[gi].n; GS.splice(gi, 1); glossSave(GC, GS); gOpen = -1; gDelAsk = -1; if (prefs.gsel >= GS.length) { prefs.gsel = 0; savePrefs(); } toast(dn + ' \uc138\ud2b8\ub97c \uc9c0\uc6e0\uc5b4\uc694'); }
+      }
+      else if (name === 'gsNew') { GS.push({ n: '\uc0c8 \uc138\ud2b8', on: 1, t: '' }); glossSave(GC, GS); gOpen = GS.length - 1; gDelAsk = -1; }
+      openGloss(true);
+      if (name === 'gsNew') { var ni = pn.querySelector('.gsn'); if (ni) { ni.focus(); ni.select(); } }
+      return;
+    }
+    if (name === 'glSet') {
+      [].forEach.call(pn.querySelectorAll('[data-act=glSet]'), function (x) { x.classList.toggle('on', x === t); });
+      var nn = pn.querySelector('.glnew'); if (nn) nn.hidden = t.dataset.v !== '-1';
+      if (t.dataset.v === '-1' && nn) nn.focus();
+      return;
+    }
     if (name === 'srcOpen') { var sp = holdP; if (sp) openSrc(sp); return; }
     if (name === 'srcTok') {
       if (!srcSel) return; var ti = +t.dataset.i;
@@ -3002,10 +3105,12 @@
       var gsv = (pn.querySelector('.glsrc') || {}).value || '', gkv = (pn.querySelector('.glko') || {}).value || '';
       gsv = gsv.trim(); gkv = gkv.trim();
       if (!gsv || !gkv) { toast(gsv ? '\uc5b4\ub5bb\uac8c \ubc88\uc5ed\ud560\uc9c0 \uc801\uc5b4 \uc8fc\uc138\uc694' : '\uc6d0\ubb38\uc5d0\uc11c \ub9d0\uc744 \uace8\ub77c \uc8fc\uc138\uc694'); return; }
-      glossAdd(gsv, gkv);
+      var selB = pn.querySelector('[data-act=glSet].on'), gsi = selB ? +selB.dataset.v : (glossSets(cfg() || {}).length ? 0 : -1);
+      var gnn = ((pn.querySelector('.glnew') || {}).value || '').trim();
+      var res = glossAdd(gsv, gkv, gsi, gnn);
       var rp = srcSel && srcSel.p;
       pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\ubc88\uc5ed \uc9c0\uce68\uc5d0 \ucd94\uac00\ud588\uc5b4\uc694</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
-        '<div class="quote">' + esc(gsv) + ' = ' + esc(gkv) + '</div><p class="hint">\ub2e4\uc74c \ubc88\uc5ed\ubd80\ud130 \uc774\ub300\ub85c \uc62e\uaca8\uc694. \ubc88\uc5ed \uc124\uc815\uc758 \uc6a9\uc5b4\uc9d1\uc5d0\uc11c \uace0\uce58\uac70\ub098 \uc9c0\uc6b8 \uc218 \uc788\uc5b4\uc694.</p>' +
+        '<div class="quote">' + esc(gsv) + ' = ' + esc(gkv) + '</div><p class="hint">' + esc(res.name) + ' \uc138\ud2b8\uc5d0 \ub123\uc5c8\uc5b4\uc694' + (res.wasOff ? '. \uaebc\uc838 \uc788\ub358 \uc138\ud2b8\ub77c \ucf30\uc5b4\uc694' : '') + '. \ub2e4\uc74c \ubc88\uc5ed\ubd80\ud130 \uc774\ub300\ub85c \uc62e\uaca8\uc694. \ubcf4\uae30 \uba54\ub274\uc758 \uc6a9\uc5b4\uc9d1\uc5d0\uc11c \uace0\uce58\uac70\ub098 \ub04c \uc218 \uc788\uc5b4\uc694.</p>' +
         (rp ? '<button class="wide pri" data-act="srcRetr">' + I.redo + '\uc774 \ubb38\ub2e8 \uc9c0\uae08 \ub2e4\uc2dc \ubc88\uc5ed</button>' : '') + '<button class="wide" data-act="close">\ub2eb\uae30</button>';
       return;
     }
@@ -3379,7 +3484,11 @@
       'label{display:block;font-size:14px;font-weight:600;margin:18px 0 6px}input,textarea{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;color:#222}' +
       'textarea{min-height:90px}#sa{min-height:120px;font:12px/1.4 ui-monospace,monospace}.h{font-size:13px;color:#888;margin-top:5px}' +
       'button{width:100%;min-height:52px;margin-top:16px;font:inherit;font-weight:600;border:0;border-radius:14px;background:#2f6fdb;color:#fff}' +
-      'button.sec{background:transparent;color:inherit;border:1px solid #bbb}.state{font-size:14px;font-weight:600;padding:12px;border-radius:12px;border:1px solid #ddd;background:#fff}#msg{min-height:22px;margin-top:12px;font-size:14px;white-space:pre-wrap}';
+      'button.sec{background:transparent;color:inherit;border:1px solid #bbb}' +
+      '.gs{border:1px solid #ddd;border-radius:14px;padding:12px;margin-top:10px;background:#fff}.gs.off{opacity:.6}.gsh{display:flex;gap:8px;align-items:center;margin-bottom:8px}.gsh .gn{flex:1;min-width:0;font-weight:600}' +
+      'label.sw{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;white-space:nowrap}label.sw input{width:20px;height:20px;margin:0}' +
+      'button.gx{width:auto;min-height:44px;margin:0;padding:0 12px;font-size:14px;font-weight:500}button.gx.warn{color:#d9534f;border-color:#d9534f}.gs textarea{min-height:120px}' +
+      '@media(prefers-color-scheme:dark){.gs{background:#1d1e22;border-color:#3a3c42}}.state{font-size:14px;font-weight:600;padding:12px;border-radius:12px;border:1px solid #ddd;background:#fff}#msg{min-height:22px;margin-top:12px;font-size:14px;white-space:pre-wrap}';
     document.title = '\ubc88\uc5ed \uc124\uc815';
     app.innerHTML = '<style>' + css + '</style><main><h1>\ubc88\uc5ed \uc124\uc815</h1>' +
       '<p class="s">\uc5ec\uae30 \ub123\uc740 \ub0b4\uc6a9\uc740 Violentmonkey \ud655\uc7a5 \ud504\ub85c\uadf8\ub7a8 \uc548\uc5d0\ub9cc \uc800\uc7a5\ub3fc\uc694. \uc18c\uc124 \uc0ac\uc774\ud2b8\ub294 \ubcfc \uc218 \uc5c6\uc5b4\uc694.</p>' +
@@ -3389,19 +3498,45 @@
       '<label for="m">\ubaa8\ub378 \uc774\ub984</label><input id="m" autocomplete="off">' +
       '<label for="loc">\ub9ac\uc804</label><input id="loc" autocomplete="off"><div class="h">\ubcf4\ud1b5 global. \ubaa8\ub378\uc744 \ubabb \ucc3e\uc73c\uba74 \ub2e4\ub978 \ub9ac\uc804\uc744 \uc790\ub3d9\uc73c\ub85c \uc2dc\ub3c4\ud574\uc694.</div>' +
       '<label for="alt">\ub9c9\ud614\uc744 \ub54c \uc4f8 \ubaa8\ub378 (\uc120\ud0dd)</label><input id="alt" autocomplete="off" placeholder="\ube44\uc6cc\ub450\uba74 \uc0ac\uc6a9 \uc548 \ud568"><div class="h">\uc548\uc804 \ud544\ud130 \ub54c\ubb38\uc5d0 \ubc88\uc5ed\uc774 \ub9c9\ud78c \ubd80\ubd84\ub9cc \uc774 \ubaa8\ub378\ub85c \ub2e4\uc2dc \uc2dc\ub3c4\ud574\uc694. \uac19\uc740 \uad6c\uae00 \uacc4\uc815\uc5d0\uc11c \uc4f8 \uc218 \uc788\ub294 \ub2e4\ub978 Gemini \ubaa8\ub378 \uc774\ub984\uc744 \uc801\uc73c\uc138\uc694.</div>' +
-      '<label for="g">\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><textarea id="g" placeholder="\u6797\u51e1=\uc784\ubc94&#10;\u5929\u5143\u5b97=\ucc9c\uc6d0\uc885"></textarea><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529.</div>' +
+      '<label>\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 \uc6d0\ubb38=\ubc88\uc5ed. \uc138\ud2b8\ub85c \ub098\ub220 \ucf1c\uace0 \ub04c \uc218 \uc788\uc5b4\uc694. \ucf20 \uc138\ud2b8\uc5d0\uc11c \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc11c \uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</div>' +
+      '<div id="gsw"></div><button id="gadd" class="sec" type="button">+ \uc138\ud2b8 \ucd94\uac00</button>' +
       '<label for="rep">\ub300\uccb4\uc5b4 (\uc120\ud0dd)</label><textarea id="rep" placeholder="\ud669\ubd80/\ubd80\ud669, \uc601\ud76c/\ub839\ud76c"></textarea><div class="h">\ubc88\uc5ed\ub41c \ubcf8\ubb38\uc5d0\uc11c \uc55e\ub9d0\uc744 \ub4b7\ub9d0\ub85c \ubc14\uafd4 \ubcf4\uc5ec \uc918\uc694. \uc27c\ud45c\ub098 \uc904\ubc14\uafc8\uc73c\ub85c \uc5ec\ub7ec \uac1c. \uc774\ubbf8 \ubc88\uc5ed\ud55c \ud654\uc5d0\ub3c4 \ubc14\ub85c \uc801\uc6a9\ub418\uace0, \uc9c0\uc6b0\uba74 \uc6d0\ub798\ub300\ub85c \ub3cc\uc544\uac00\uc694.</div>' +
       '<button id="save">\uc800\uc7a5</button><button id="test" class="sec">\uc5f0\uacb0 \ud14c\uc2a4\ud2b8</button><button id="del" class="sec">\uc800\uc7a5\ub41c \ud0a4 \uc0ad\uc81c</button><div id="msg"></div></main>';
     var $ = function (id) { return document.getElementById(id); };
+    var gsl = [], gDelI = -1, dirty = false;
+    function gsRender() {
+      $('gsw').innerHTML = gsl.map(function (S, i) {
+        return '<div class="gs' + (S.on ? '' : ' off') + '" data-i="' + i + '"><div class="gsh"><input class="gn" value="' + esc(S.n || '') + '" placeholder="\uc138\ud2b8 \uc774\ub984" autocomplete="off">' +
+          '<label class="sw"><input type="checkbox" class="go"' + (S.on ? ' checked' : '') + '>\uc0ac\uc6a9</label>' +
+          '<button type="button" class="gx sec' + (gDelI === i ? ' warn' : '') + '">' + (gDelI === i ? '\ud55c \ubc88 \ub354' : '\uc9c0\uc6b0\uae30') + '</button></div>' +
+          '<textarea class="gt" spellcheck="false" autocapitalize="off" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4">' + esc(S.t || '') + '</textarea></div>';
+      }).join('');
+    }
+    $('gsw').addEventListener('input', function (e) {
+      var b = e.target.closest('.gs'); if (!b) return; var S = gsl[+b.dataset.i]; dirty = true;
+      if (e.target.classList.contains('gn')) S.n = e.target.value;
+      else if (e.target.classList.contains('gt')) S.t = e.target.value;
+      else if (e.target.classList.contains('go')) { S.on = e.target.checked ? 1 : 0; b.classList.toggle('off', !S.on); }
+    });
+    $('gsw').addEventListener('click', function (e) {
+      var x = e.target.closest('.gx'); if (!x) return; var i = +x.closest('.gs').dataset.i;
+      if (gDelI !== i) gDelI = i; else { gsl.splice(i, 1); gDelI = -1; dirty = true; }
+      gsRender();
+    });
+    $('gadd').onclick = function () { gsl.push({ n: '\uc0c8 \uc138\ud2b8', on: 1, t: '' }); gDelI = -1; dirty = true; gsRender(); var ns = $('gsw').querySelectorAll('.gn'); ns[ns.length - 1].focus(); ns[ns.length - 1].select(); };
+    document.querySelector('main').addEventListener('input', function () { dirty = true; });
+    // \uc18c\uc124 \ud0ed\uc5d0\uc11c \uc6a9\uc5b4\ub97c \ub123\uace0 \ub3cc\uc544\uc654\uc744 \ub54c, \uace0\uce58\ub358 \uac8c \uc5c6\uc73c\uba74 \uc0c8\ub85c \ubd88\ub7ec\uc634 (\uc61b \ub0b4\uc6a9\uc73c\ub85c \ub36e\uc5b4\uc4f0\uc9c0 \uc54a\uac8c)
+    function maybeReload() { if (!dirty && document.visibilityState === 'visible') refresh(); }
+    window.addEventListener('focus', maybeReload); document.addEventListener('visibilitychange', maybeReload);
     function refresh() {
       C = gget('cfg', {}) || {};
-      $('m').value = C.m || 'gemini-3.8-flash'; $('loc').value = C.loc || 'global'; $('g').value = C.g || ''; $('rep').value = C.rep || ''; $('alt').value = C.alt || ''; $('sa').value = '';
+      $('m').value = C.m || 'gemini-3.8-flash'; $('loc').value = C.loc || 'global'; gsl = glossSets(C).map(function (x) { return { n: x.n, on: x.on, t: x.t }; }); gDelI = -1; gsRender(); dirty = false; $('rep').value = C.rep || ''; $('alt').value = C.alt || ''; $('sa').value = '';
       $('state').textContent = C.sa ? '\u2713 \ud0a4 \uc800\uc7a5\ub428: ' + C.sa.client_email : '\uc544\uc9c1 \ud0a4\uac00 \uc5c6\uc5b4\uc694. JSON\uc744 \ubd99\uc5ec\ub123\uace0 \uc800\uc7a5\ud574 \uc8fc\uc138\uc694.';
       $('state').style.color = C.sa ? '#2e8b57' : '';
     }
     function msg(t, ok) { $('msg').textContent = t; $('msg').style.color = ok ? '#2e8b57' : '#d9534f'; }
     $('save').onclick = function () {
-      var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', g: $('g').value.trim(), rep: $('rep').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
+      var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', gs: gsl.filter(function (S) { return (S.n || '').trim() || (S.t || '').trim(); }).map(function (S) { return { n: (S.n || '').trim() || '\uc774\ub984 \uc5c6\uc74c', on: S.on ? 1 : 0, t: glossRows(S.t).join('\n') }; }), rep: $('rep').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
       var raw = $('sa').value.trim();
       if (raw) {
         var j; try { j = JSON.parse(raw); } catch (e) { return msg('JSON \ud615\uc2dd\uc774 \uc62c\ubc14\ub974\uc9c0 \uc54a\uc544\uc694. \ucc98\uc74c\ubd80\ud130 \ub05d\uae4c\uc9c0 \ube60\uc9d0\uc5c6\uc774 \ubd99\uc5ec\ub123\uc5c8\ub294\uc9c0 \ud655\uc778\ud558\uc138\uc694.'); }
