@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.8
+// @version      2.1.9
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -342,22 +342,40 @@
     return C.g ? [{ n: '\uae30\ubcf8', on: 1, t: C.g }] : [];
   }
   function glossRows(t) { return String(t || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean); }
-  function glossKey(l) { return l.indexOf('=') > 0 ? l.split('=')[0].trim() : ''; }
+  // \ud55c \uc904\uc744 [\uc6d0\ubb38, \ubc88\uc5ed] \uc30d\ub4e4\ub85c. '\u592a\u540e=\ud0dc\ud6c4, \u592a\u5983=\ud0dc\ube44' \ucc98\ub7fc \uc27c\ud45c\ub85c \uc774\uc5b4 \uc4f4 \uc904\ub3c4 \ub098\ub214. '='\uac00 \uc5c6\ub294 \uc904(\uc9c0\uce68 \ubb38\uc7a5 \ub4f1)\uc740 null
+  function glossPairs(l) {
+    if (l.indexOf('=') < 0) return null;
+    var out = [];
+    l.split(/\s*[,\uff0c\u3001;\uff1b]\s*|\u3002\s*|(?<![A-Za-z])\.\s+/).forEach(function (seg) {
+      var i = seg.indexOf('=');
+      if (i < 0) { if (out.length && seg.trim()) out[out.length - 1][1] += ', ' + seg.trim(); return; } // \ubc88\uc5ed \uc548\uc758 \uc27c\ud45c\uc600\ub358 \uac83
+      var k = seg.slice(0, i).replace(/^[\s*\-\u2022]+/, '').trim(), v = seg.slice(i + 1).trim().replace(/[.\u3002]+$/, '');
+      if (k) out.push([k, v]); else if (out.length) out[out.length - 1][1] += ', ' + seg.trim();
+    });
+    return out.length ? out : null;
+  }
+  function glossKey(l) { var ps = glossPairs(l); return ps ? ps[0][0] : ''; }
+  function glossCount(t) { return glossRows(t).reduce(function (n, l) { var ps = glossPairs(l); return n + (ps ? ps.length : 1); }, 0); }
   function glossSort(rows) { // \uae34 \ub9d0 \uba3c\uc800 (\u592a\u7687\u592a\u540e\uac00 \u592a\u540e\ubcf4\ub2e4, Grand Empress Dowager\uac00 Empress Dowager\ubcf4\ub2e4 \uc55e\uc5d0)
     return rows.map(function (l, i) { return [l, i]; }).sort(function (a, b) { return (glossKey(b[0]).length - glossKey(a[0]).length) || (a[1] - b[1]); }).map(function (x) { return x[0]; });
   }
-  // \ucf20 \uc138\ud2b8\ub9cc, \uadf8\ub9ac\uace0 src\uac00 \uc788\uc73c\uba74 \uadf8 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubcf4\ub0c4 (\uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uc11c\ub85c \uc11e\uc774\uc9c0 \uc54a\uc74c)
+  // \ucf20 \uc138\ud2b8\ub9cc \uc500. '='\uac00 \uc5c6\ub294 \uc904(\uc9c0\uce68, \ud654\uc0b4\ud45c \ud45c)\uc740 \uc801\ud78c \uc21c\uc11c \uadf8\ub300\ub85c \ud56d\uc0c1 \ub123\uace0,
+  // '\uc6d0\ubb38=\ubc88\uc5ed'\uc740 src\uac00 \uc788\uc73c\uba74 \uadf8 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ub123\uc74c (\uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uc11c\ub85c \uc11e\uc774\uc9c0 \uc54a\uc74c)
   function glossText(C, src) {
-    var seen = {}, rows = [], lo = src ? String(src).toLowerCase() : '';
+    var seen = {}, notes = [], ents = [], lo = src ? String(src).toLowerCase() : '';
     glossSets(C).forEach(function (s) {
       if (!s || !s.on) return;
       glossRows(s.t).forEach(function (l) {
-        var k = glossKey(l);
-        if (k) { if (seen[k]) return; seen[k] = 1; if (src && lo.indexOf(k.toLowerCase()) < 0) return; }
-        rows.push(l);
+        var ps = glossPairs(l);
+        if (!ps) { notes.push(l); return; }
+        ps.forEach(function (p) {
+          if (seen[p[0]]) return; seen[p[0]] = 1;
+          if (src && lo.indexOf(p[0].toLowerCase()) < 0) return;
+          ents.push(p[0] + '=' + p[1]);
+        });
       });
     });
-    return glossSort(rows).join('\n');
+    return notes.concat(glossSort(ents)).join('\n');
   }
   function glossSave(C, sets) { C.gs = sets; delete C.g; gset('cfg', C); }
   function namesText(wid, src) { // src\uac00 \uc788\uc73c\uba74 \uadf8 \uae00\uc5d0 \ub098\uc624\ub294 \uc774\ub984\ub9cc (\uc694\uccad\uc774 \uc9e7\uc544\uc838 \ube68\ub77c\uc9d0)
@@ -1575,14 +1593,18 @@
   }
   function glossOf(si) { // \uace0\ub978 \uc138\ud2b8\uc5d0 \uc788\uc73c\uba74 \uadf8 \ubc88\uc5ed, \uc5c6\uc73c\uba74 \ub2e4\ub978 \uc138\ud2b8\uc5d0\uc11c
     var o = {}, sets = glossSets(cfg() || {});
-    sets.forEach(function (s, i) { if (i !== si) glossRows(s.t).forEach(function (l) { var k = glossKey(l); if (k) o[k] = l.slice(l.indexOf('=') + 1).trim(); }); });
-    if (sets[si]) glossRows(sets[si].t).forEach(function (l) { var k = glossKey(l); if (k) o[k] = l.slice(l.indexOf('=') + 1).trim(); });
+    function take(S) { glossRows(S.t).forEach(function (l) { (glossPairs(l) || []).forEach(function (p) { o[p[0]] = p[1]; }); }); }
+    sets.forEach(function (S, i) { if (i !== si) take(S); }); if (sets[si]) take(sets[si]);
     return o;
   }
   function glossAdd(src, ko, si, newName) {
     var C = cfg() || {}, sets = glossSets(C).map(function (x) { return { n: x.n, on: x.on, t: x.t }; });
     if (si < 0 || !sets[si]) { sets.push({ n: newName || (sets.length ? '\uc0c8 \uc138\ud2b8' : '\uae30\ubcf8'), on: 1, t: '' }); si = sets.length - 1; }
-    var S = sets[si], rows = glossRows(S.t).filter(function (l) { return glossKey(l) !== src; });
+    var S = sets[si], rows = [];
+    glossRows(S.t).forEach(function (l) { // \uac19\uc740 \ub9d0\uc774 \uc788\uc73c\uba74 \uadf8 \ud56d\ubaa9\ub9cc \ube7c\uace0 \ub098\uba38\uc9c0\ub294 \uadf8\ub300\ub85c \ub460
+      var ps = glossPairs(l); if (!ps || !ps.some(function (p) { return p[0] === src; })) { rows.push(l); return; }
+      var rest = ps.filter(function (p) { return p[0] !== src; }); if (rest.length) rows.push(rest.map(function (p) { return p[0] + '=' + p[1]; }).join(', '));
+    });
     rows.push(src + '=' + ko); S.t = rows.join('\n');
     var wasOff = !S.on; S.on = 1; // \ub123\uc740 \ub9d0\uc740 \ubc14\ub85c \uc4f0\uc774\ub3c4\ub85d \uadf8 \uc138\ud2b8\ub97c \ucf2c
     glossSave(C, sets); prefs.gsel = si; savePrefs();
@@ -1597,12 +1619,12 @@
       '<p class="hint">\ucf20 \uc138\ud2b8\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \uace8\ub77c \ubcf4\ub0b4\uc11c \uc911\uad6d\uc5b4 \uc138\ud2b8\uc640 \uc601\uc5b4 \uc138\ud2b8\ub97c \uac19\uc774 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</p>';
     if (!sets.length) h += '<div class="empty">\uc544\uc9c1 \uc138\ud2b8\uac00 \uc5c6\uc5b4\uc694.</div>';
     sets.forEach(function (S, i) {
-      var cnt = glossRows(S.t).length;
+      var cnt = glossCount(S.t);
       h += '<div class="gsbox' + (S.on ? '' : ' off') + '"><div class="gshd"><button class="gsname" data-act="gsEdit" data-i="' + i + '"><b>' + esc(S.n || '\uc774\ub984 \uc5c6\uc74c') + '</b><span>' + cnt + '\uac1c</span></button>' +
         '<button class="gtgb" data-act="gsTog" data-i="' + i + '" aria-label="' + esc(S.n) + (S.on ? ' \ub044\uae30' : ' \ucf1c\uae30') + '"><i class="gtg' + (S.on ? ' on' : '') + '"></i></button></div>';
       if (gOpen === i) h += '<div class="gsed"><input class="url gsn" value="' + esc(S.n || '') + '" placeholder="\uc138\ud2b8 \uc774\ub984" autocomplete="off">' +
         '<textarea class="gst" placeholder="\u592a\u540e=\ud0dc\ud6c4&#10;Empress Dowager=\ud0dc\ud6c4" spellcheck="false" autocapitalize="off">' + esc(S.t || '') + '</textarea>' +
-        '<div class="gsbt"><button class="wide pri" data-act="gsSave" data-i="' + i + '">\uc800\uc7a5</button><button class="wide' + (gDelAsk === i ? ' warn' : '') + '" data-act="gsDel" data-i="' + i + '">' + (gDelAsk === i ? '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694' : '\uc138\ud2b8 \uc9c0\uc6b0\uae30') + '</button></div></div>';
+        '<div class="gsbt"><button class="wide pri" data-act="gsSave" data-i="' + i + '">\uc800\uc7a5</button><button class="wide" data-act="gsCopy" data-i="' + i + '">' + I.copy + '\ubcf5\uc0ac</button><button class="wide' + (gDelAsk === i ? ' warn' : '') + '" data-act="gsDel" data-i="' + i + '">' + (gDelAsk === i ? '\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc9c0\uc6cc\uc694' : '\uc138\ud2b8 \uc9c0\uc6b0\uae30') + '</button></div></div>';
       h += '</div>';
     });
     h += '<button class="wide" data-act="gsNew">' + I.plus + '\uc0c8 \uc138\ud2b8</button>';
@@ -3071,6 +3093,11 @@
     if (name === 'api') { closeSheet(); window.open(SETTINGS_URL, 'nvtrSettings'); return; }
     if (name === 'paraRetr') { var hp = holdP; closeSheet(); retrParagraph(hp); return; }
     if (name === 'gloss') { gOpen = -1; gDelAsk = -1; openGloss(); if (!app.classList.contains('sheet')) showSheet(); return; }
+    if (name === 'gsCopy') {
+      var cpT = (pn.querySelector('.gst') || {}).value || '';
+      try { await navigator.clipboard.writeText(cpT); toast('\uc138\ud2b8 \ub0b4\uc6a9\uc744 \ubcf5\uc0ac\ud588\uc5b4\uc694'); } catch (e) { var ta = pn.querySelector('.gst'); if (ta) { ta.focus(); ta.select(); } toast('\ubcf5\uc0ac\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694. \uae00\uc744 \uae38\uac8c \ub20c\ub7ec \ubcf5\uc0ac\ud574 \uc8fc\uc138\uc694'); }
+      return;
+    }
     if (name === 'gsTog' || name === 'gsEdit' || name === 'gsSave' || name === 'gsDel' || name === 'gsNew') {
       var GC = cfg() || {}, GS = glossSets(GC).map(function (x) { return { n: x.n, on: x.on, t: x.t }; }), gi = +t.dataset.i;
       if (name === 'gsTog') { GS[gi].on = GS[gi].on ? 0 : 1; glossSave(GC, GS); toast(GS[gi].n + ' \uc138\ud2b8\ub97c ' + (GS[gi].on ? '\ucf30\uc5b4\uc694' : '\uaed0\uc5b4\uc694')); }
@@ -3335,7 +3362,7 @@
   ['touchstart', 'mousedown', 'mouseup'].forEach(function (type) {
     window.addEventListener(type, function (e) { if (inUI(e)) e.stopImmediatePropagation(); }, true);
   });
-  window.addEventListener('contextmenu', function (e) { if (inUI(e)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('contextmenu', function (e) { if (inUI(e)) { e.stopImmediatePropagation(); if (!onInput(e)) e.preventDefault(); } }, true); // \uc785\ub825\uce78\uc740 \uae38\uac8c \ub20c\ub7ec \uc120\ud0dd, \ubcf5\uc0ac, \ubd99\uc5ec\ub123\uae30\uac00 \ub418\uac8c
 
   // \uad11\uace0 \uc2a4\ud06c\ub9bd\ud2b8\uac00 \uc0c8\ub85c \ub07c\uc6cc \ub123\ub294 \uc694\uc18c \uc81c\uac70
   function sweep(n) {
