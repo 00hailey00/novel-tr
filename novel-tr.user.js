@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.1.6
+// @version      2.1.7
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1224,7 +1224,7 @@
     '.tst .trf{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 4px 0 8px;font-size:13px;color:var(--ac)}',
     '.tst .trf svg{width:16px;height:16px}',
     '.srcbox{font-size:20px;line-height:2.1;padding:10px 4px 6px;word-break:break-all;user-select:none;-webkit-user-select:none}',
-    '.srcbox span{border-radius:4px;padding:2px 0;cursor:pointer}', '.srcbox span.sel{background:color-mix(in srgb,var(--ac) 28%,transparent);color:var(--fg)}',
+    '.srcbox span{border-radius:4px;padding:2px 0;cursor:pointer}', '.srcbox.en{word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:2}', '.srcbox .sp{cursor:default}', '.srcbox span.sel{background:color-mix(in srgb,var(--ac) 28%,transparent);color:var(--fg)}',
     '.quote.small{font-size:14px;opacity:.75}',
     '.glrow{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}',
     '.glrow input{width:100%;box-sizing:border-box;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:16px var(--ui);outline:none}',
@@ -1507,18 +1507,19 @@
     var en = langOf(src) === 'en', toks = en ? src.split(/(\s+)/) : Array.from(src);
     srcSel = { p: p, toks: toks, a: -1, b: -1, en: en };
     pn.innerHTML = '<div class="grab"></div><div class="hd"><h3>\uc6d0\ubb38</h3><button class="x" data-act="close" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
-      '<div class="srcbox">' + toks.map(function (t, i) { return /^\s+$/.test(t) ? t : '<span data-act="srcTok" data-i="' + i + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
+      '<div class="srcbox' + (en ? ' en' : '') + '">' + toks.map(function (t, i) { return /^\s+$/.test(t) ? '<span class="sp" data-i="' + i + '">' + t + '</span>' : '<span data-act="srcTok" data-i="' + i + '">' + esc(t) + '</span>'; }).join('') + '</div>' +
       '<div class="quote small">' + esc(p.textContent) + '</div>' +
       '<p class="hint">' + (en ? '\ub2e8\uc5b4' : '\uae00\uc790') + '\ub97c \ub20c\ub7ec \uc2dc\uc791\uacfc \ub05d\uc744 \uace0\ub974\uba74 \uadf8 \ub9d0\uc774 \uc544\ub798\uc5d0 \ub4e4\uc5b4\uac00\uc694.</p>' +
-      '<div class="glrow"><input class="url glsrc" placeholder="\uc6d0\ubb38 \ub9d0 (\uc608: \u592a\u7687\u592a\u540e)" autocomplete="off"><input class="url glko" placeholder="\uc774\ub807\uac8c \ubc88\uc5ed (\uc608: \ud0dc\ud669\ud0dc\ud6c4)" autocomplete="off" enterkeyhint="done"></div>' +
+      '<div class="glrow"><input class="url glsrc" placeholder="\uc6d0\ubb38 \ub9d0 (\uc608: ' + (en ? 'Empress Dowager' : '\u592a\u7687\u592a\u540e') + ')" autocomplete="off" autocapitalize="off" spellcheck="false"><input class="url glko" placeholder="\uc774\ub807\uac8c \ubc88\uc5ed (\uc608: ' + (en ? '\ud0dc\ud6c4' : '\ud0dc\ud669\ud0dc\ud6c4') + ')" autocomplete="off" enterkeyhint="done"></div>' +
       '<button class="wide pri" data-act="glAdd">\ubc88\uc5ed \uc9c0\uce68\uc5d0 \ucd94\uac00</button>';
     pn.scrollTop = 0;
   }
   function srcPaint() {
     if (!srcSel) return;
     var a = Math.min(srcSel.a, srcSel.b), b = Math.max(srcSel.a, srcSel.b);
-    [].forEach.call(pn.querySelectorAll('[data-act=srcTok]'), function (x) { var i = +x.dataset.i; x.classList.toggle('sel', a >= 0 && i >= a && i <= b); });
+    [].forEach.call(pn.querySelectorAll('.srcbox [data-i]'), function (x) { var i = +x.dataset.i; x.classList.toggle('sel', a >= 0 && i >= a && i <= b); });
     var term = a >= 0 ? srcSel.toks.slice(a, b + 1).join('').trim() : '';
+    if (srcSel.en) term = term.replace(/^[^\w]+|[^\w]+$/g, '').replace(/['\u2019]s$/, ''); // \uc55e\ub4a4 \ub530\uc634\ud45c, \uc27c\ud45c, \ub9c8\uce68\ud45c\uc640 \uc18c\uc720\uaca9 's \ub5bc\uae30
     var gs = pn.querySelector('.glsrc'), gk = pn.querySelector('.glko'); if (gs) gs.value = term;
     if (gk && term) { var cur = glossOf()[term]; if (cur) gk.value = cur; }
   }
