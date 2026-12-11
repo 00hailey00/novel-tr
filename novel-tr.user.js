@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.2.1
+// @version      2.2.2
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1309,7 +1309,7 @@
     '.tst .trf{display:flex;align-items:center;gap:4px;min-height:32px;padding:0 4px 0 8px;font-size:13px;color:var(--ac)}',
     '.tst .trf svg{width:16px;height:16px}',
     '.srcbox{font-size:20px;line-height:2.1;padding:10px 4px 6px;word-break:break-all;user-select:none;-webkit-user-select:none}',
-    '.srcbox span{border-radius:4px;padding:2px 0;cursor:pointer}', '.srcbox.en{word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:2}', '.srcbox .sp{cursor:default}', '.srcbox span.sel{background:color-mix(in srgb,var(--ac) 28%,transparent);color:var(--fg)}',
+    '.srcbox span{border-radius:4px;padding:2px 0;cursor:pointer}', '.srcbox .sp{white-space:pre-wrap}', '.srcbox.en{word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:2}', '.srcbox .sp{cursor:default}', '.srcbox span.sel{background:color-mix(in srgb,var(--ac) 28%,transparent);color:var(--fg)}',
     '.quote.small{font-size:14px;opacity:.75}',
     '.glrow{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}',
     '.glrow input{width:100%;box-sizing:border-box;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:16px var(--ui);outline:none}',
@@ -1574,13 +1574,33 @@
   }
   // \uc6d0\ubb38 \ubcf4\uae30: \uae00\uc790(\uc601\uc5b4\ub294 \ub2e8\uc5b4)\ub97c \ub20c\ub7ec \uc2dc\uc791\uacfc \ub05d\uc744 \uace0\ub974\uba74 \uadf8 \ub9d0\uc744 \ubc88\uc5ed \uc9c0\uce68(\uc6a9\uc5b4\uc9d1)\uc5d0 \ub123\uc744 \uc218 \uc788\uc74c
   var srcSel = null;
+  // \ubb38\ub2e8\uc758 \uc6d0\ubb38. \ubc88\uc5ed \uc911\uc5d0 \uc4f4 \uc6d0\ubb38\uc774 \uc788\uc73c\uba74 \uac70\uae30\uc11c, \uc800\uc7a5\ub41c \ubc88\uc5ed\uc73c\ub85c\ub9cc \uc5f0 \ud654(\uc0ac\uc774\ud2b8\uac00 \ub9c9\uc740 \ud654)\ub294 \uc6d0\ubb38 \ud398\uc774\uc9c0\ub97c \ub2e4\uc2dc \ubc1b\uc544\uc11c.
+  // \uc904 \uc218\uac00 \ubc88\uc5ed\uacfc \ub531 \ub9de\uc9c0 \uc54a\uc544 \uc704\uce58\ub97c \uc9d0\uc791\ud55c \uacbd\uc6b0\uc5d4 \uc55e\ub4a4 \ubb38\ub2e8\ub3c4 \uac19\uc774 \ubcf4\uc5ec \uc90c (\ud55c \uc904 \uc5b4\uae0b\ub098\ub3c4 \uace0\ub97c \uc218 \uc788\uac8c)
+  async function srcLinesOf(it) {
+    if (it.ch.lines && it.ch.lines.length) return it.ch.lines;
+    if (it._srcLines) return it._srcLines;
+    var u = it.ch.url, docs = [];
+    if (ckey(u) === ckey(location.href)) docs.push(function () { return new DOMParser().parseFromString(document.documentElement.outerHTML, 'text/html'); });
+    docs.push(function () { return getDoc(u); }, function () { return getDocLive(u); });
+    for (var i = 0; i < docs.length; i++) {
+      try { var L = chapterFull(await docs[i](), u).lines || []; if (L.join('').length > 60) return (it._srcLines = L); } catch (e) { }
+    }
+    return null;
+  }
   async function getSrc(it, p) {
-    var one = srcLineFor(it, p); if (one) return one;
-    try { // \uc800\uc7a5\ub41c \ubc88\uc5ed\uc73c\ub85c\ub9cc \uc5f0 \ud654: \uc6d0\ubb38 \ud398\uc774\uc9c0\ub97c \ubc1b\uc544 \ube44\uc728\ub85c \ub9de\ucda4
-      var ch = chapterFull(await getDoc(it.ch.url), it.ch.url), L = ch.lines || [];
-      var ps = [].slice.call(it.sec.querySelectorAll('p.tr')), j = Math.max(0, ps.indexOf(p));
-      return L.length ? L[Math.round(j * (L.length - 1) / Math.max(1, ps.length - 1))] : null;
-    } catch (e) { return null; }
+    var lines, sib, exact;
+    if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
+      lines = it.chunks[p._grp].filter(function (l) { return !/^\[\uc81c\ubaa9\]/.test(l); });
+      sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
+    } else {
+      lines = await srcLinesOf(it);
+      sib = [].slice.call(it.sec.querySelectorAll('p.tr'));
+    }
+    if (!lines || !lines.length) return null;
+    var j = Math.max(0, sib.indexOf(p));
+    exact = lines.length === sib.length;
+    var k = exact ? j : Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1));
+    return exact ? lines[k] : lines.slice(Math.max(0, k - 1), k + 2).join('\n');
   }
   async function openSrc(p) {
     var it = itemOf(p); if (!it) return;
