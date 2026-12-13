@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.2.5
+// @version      2.2.6
 // @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2499,7 +2499,7 @@
     var dir2 = workId(String(tocUrl || '').replace(/[?#].*$/, '')); // \uc9c0\uae08 \ud654\uac00 \ubaa9\ucc28\uc640 \ub2e4\ub978 \ud3f4\ub354\uc5d0 \uc788\uc744 \ub54c(\ucd5c\uc2e0 \ud654 \uc0c1\uc790\uc758 \uc8fc\uc18c \ub4f1): \ubaa9\ucc28 \ud398\uc774\uc9c0 \ud3f4\ub354\ub85c
     if (out.length < 5 && dir2 && dir2 !== dir && dir2.length > 9) take(function (u) { return u.indexOf(dir2) === 0 && CHU.test(u); });
     if (out.length < 5) take(function (u, t) { return CHRX.test(t); });
-    return raw ? out : sortToc(dropDupBlock(out));
+    return raw ? out : sortToc(dedupeSame(dropDupBlock(out)));
   }
   // \ubaa9\ucc28\uac00 \uc5ec\ub7ec \ucabd\uc73c\ub85c \ub098\ub25c \uc0ac\uc774\ud2b8: \ucabd \ub9c1\ud06c(1 2 3 / \u4e0b\u4e00\u9801 / 1-100\u7ae0 / \uc120\ud0dd \uc0c1\uc790)\ub97c \ub530\ub77c\uac00 \uc804\ubd80 \ubaa8\uc74c
   var PAGE_T = /^\s*(\d{1,3}|\u4e0b\u4e00?[\u9801\u9875]|[\u5c3e\u672b][\u9801\u9875]|\u6700[\u5f8c\u540e]\u4e00?[\u9801\u9875]|next|\u203a|\u00bb|>>?|\u7b2c\s*\d+\s*[\u9801\u9875]|\d+\s*[-~\uff5e\u2014\u2013]\s*\d+\s*[\u7ae0\u56de\u8282\u7bc0\u8bdd\u8a71]?)\s*$/i;
@@ -2598,7 +2598,7 @@
       if (onProg) onProg(Object.keys(done).length, all.length);
     }
     if (all.length < 3 && chUrl) { try { addList(await getDoc(chUrl), chUrl); } catch (e) { } } // \ubaa9\ucc28\uc5d0\uc11c \ubabb \ucc3e\uc73c\uba74 \ud654 \ud398\uc774\uc9c0\uc758 '\ud654 \uace0\ub974\uae30' \uc0c1\uc790\uc5d0\uc11c
-    return sortToc(dropDupBlock(all));
+    return sortToc(dedupeSame(dropDupBlock(all)));
   }
   // \ubaa9\ucc28 \uc815\ub82c: \uc0ac\uc774\ud2b8\uac00 '\ucd5c\uc2e0 \ud654\ubd80\ud130' \ubcf4\uc5ec\uc8fc\uac70\ub098 '\ucc98\uc74c\ubd80\ud130 \uc77d\uae30' \ub9c1\ud06c\ub97c \uc11e\uc5b4 \ub46c\ub3c4 1\ud654\ubd80\ud130 \ucc28\ub840\ub300\ub85c
   var CN = { '\u96f6': 0, '\u3007': 0, '\u4e00': 1, '\u4e8c': 2, '\u4e24': 2, '\u5169': 2, '\u4e09': 3, '\u56db': 4, '\u4e94': 5, '\u516d': 6, '\u4e03': 7, '\u516b': 8, '\u4e5d': 9 };
@@ -2669,6 +2669,18 @@
     }
     var L1 = pass(L, false); // \uc704\ucabd \uc0c1\uc790\ub97c \uba3c\uc800 (\ucd5c\uc2e0 \ud654\ub294 \ubcf8 \ubaa9\ub85d \ub05d\uc5d0\ub3c4 \uc788\uc5b4\uc11c, \uc544\ub798\ucabd\ubd80\ud130 \ubcf4\uba74 \ubcf8 \ubaa9\ub85d \ub05d\uc744 \uc0c1\uc790\ub85c \uc624\ud574\ud568)
     return L1 !== L ? L1 : pass(L, true);
+  }
+  // \uc81c\ubaa9\uc774 \uae00\uc790 \ud558\ub098 \uc548 \ud2c0\ub9ac\uace0 \uac19\uc740 \ud654\uac00 \ub610 \ub098\uc624\uba74 \ud55c \ubc88\ub9cc (\uc0ac\uc774\ud2b8\uac00 \uac19\uc740 \ud654\ub97c \ub2e4\ub978 \uc8fc\uc18c\ub85c \ub450 \ubc88 \uc2e3\ub294 \uacbd\uc6b0).
+  // '\u7b2c1\u7ae0'\ucc98\ub7fc \ubc88\ud638\ubfd0\uc778 \uc81c\ubaa9\uc740 \uad8c\ub9c8\ub2e4 \ub418\ud480\uc774\ub420 \uc218 \uc788\uc5b4\uc11c \uac74\ub4dc\ub9ac\uc9c0 \uc54a\uc74c. \ubc88\uc5ed\ud574 \ub454 \ucabd \uc8fc\uc18c\ub97c \ub0a8\uae40
+  function dedupeSame(L) {
+    var at = {}, out = [];
+    (L || []).forEach(function (c) {
+      var k = String(c.t || '').replace(/\s+/g, '').replace(/\uff08/g, '(').replace(/\uff09/g, ')');
+      var rich = chNum(c.t) != null && tocStem(c.t).replace(/[^\u3400-\u9fffA-Za-z\uac00-\ud7a3]/g, '').length >= 2;
+      if (!rich || !(k in at)) { if (rich) at[k] = out.length; out.push(c); return; }
+      var o = out[at[k]]; if (!cacheHas(o.u) && cacheHas(c.u)) out[at[k]] = c;
+    });
+    return out;
   }
   function sortToc(list) {
     if (tocGrouped(list)) {
