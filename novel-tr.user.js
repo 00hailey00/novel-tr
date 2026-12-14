@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.2.7
-// @description  중국어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
+// @version      2.3.0
+// @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
 // @grant        GM_getValue
@@ -51,7 +51,8 @@
   }
   var PW = window.wrappedJSObject || window; // \ud398\uc774\uc9c0 \ucabd window (\uad11\uace0 \ud0c0\uc774\uba38\u00b7\ud31d\uc5c5 \uc815\ub9ac\uc6a9)
 
-  if (location.href.indexOf(SETTINGS_URL) === 0) { renderSettings(); return; }
+  // \uc124\uc815 \ud398\uc774\uc9c0\ub294 \uc544\ub798\uc758 \uc0c1\uc218\ub4e4\uc774 \ub2e4 \uc900\ube44\ub41c \ub4a4(60-boot.js)\uc5d0 \uadf8\ub9bc. \uc5ec\uae30\uc11c \ubc14\ub85c \uadf8\ub9ac\uba74 HEDGE_MS \uac19\uc740 \uac12\uc774 \uc544\uc9c1 \ube44\uc5b4 \uc788\uc74c
+  var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
   if (MODE === 'reader') {
@@ -310,8 +311,9 @@
     return new DOMParser().parseFromString(html, 'text/html');
   }
 
-  var fr; // (\ud06c\ub86c\ud310\uc758 \ube0c\ub9ac\uc9c0 iframe \uc790\ub9ac. \uc5ec\uae30\uc11c\ub294 \uc4f0\uc9c0 \uc54a\uc74c)
   function cfg() { return gget('cfg', null); }
+  // \uc124\uc815\uc758 \uc77c\ubd80\ub9cc \uace0\uccd0 \uc800\uc7a5: \ubc88\uc5ed\ud558\ub294 \ub3d9\uc548 \ub2e4\ub978 \ucc3d(\uc124\uc815 \ud398\uc774\uc9c0, \uc6a9\uc5b4 \ucd94\uac00)\uc5d0\uc11c \ubc14\ub010 \ub0b4\uc6a9\uc744 \uc61b \uac12\uc73c\ub85c \ub36e\uc9c0 \uc54a\uac8c \ub298 \uc0c8\ub85c \uc77d\uc5b4\uc11c
+  function cfgPatch(o) { var C = cfg() || {}; Object.assign(C, o); gset('cfg', C); return C; }
   function b64u(s) { return btoa(s).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
   async function token(force) {
     var C = cfg();
@@ -416,7 +418,10 @@
       if (!hanK && !latK) return; if (force || !w.names[k]) { if (w.names[k] !== v) n++; w.names[k] = v; } });
     if (n) gset('lib', L); return n;
   }
+  // \ubc88\uc5ed \uc9c0\uc2dc\ubb38: \uc6d0\ubb38 \uc5b8\uc5b4\ubcc4 \uaddc\uce59 + \uc6a9\uc5b4\uc9d1(\ucf20 \uc138\ud2b8 \uc911 \uc774 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0) + \uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984\ud45c(\uc774 \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \uc774\ub984)
   function sysPrompt(C, wid, src) {
+    var gt = glossText(C, src), nt = wid ? namesText(wid, src) : '';
+    var tail = (gt ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + gt : '') + (nt ? '\n\n\uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c \uc4f4\ub2e4):\n' + nt : '');
     if (src && langOf(src) === 'en') return '\ub108\ub294 \uc601\uc5b4 \uc6f9\uc18c\uc124 \uc804\ubb38 \ubc88\uc5ed\uac00\ub2e4. \uc785\ub825\uc740 \uc601\uc5b4 \uc18c\uc124 \ud55c \ud654\uc758 \ubcf8\ubb38\uc774\uba70 \ud55c \uc904\uc774 \ud55c \ubb38\ub2e8\uc774\ub2e4. ' +
       '\uc790\uc5f0\uc2a4\ub7fd\uace0 \uc77d\uae30 \uc88b\uc740 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ubc88\uc5ed\ud558\ub77c. \uc9c1\uc5ed \ud22c\ub098 \ubc88\uc5ed \ud22c(\uadf8\ub294/\uadf8\ub140\ub294 \ub0a8\ubc1c, "~\ud558\ub294 \uac83\uc774\ub2e4", \uc218\ub3d9\ud0dc \uc9c1\uc5ed)\ub97c \ud53c\ud558\uace0 \ud55c\uad6d \uc18c\uc124\ucc98\ub7fc \uc4f4\ub2e4.\n\uaddc\uce59:\n' +
       '1) \ubc88\uc5ed\ubb38\ub9cc \ucd9c\ub825\ud55c\ub2e4. \uc6d0\ubb38, \uc124\uba85, \uc8fc\uc11d, \uba38\ub9ac\ub9d0\uc744 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
@@ -428,8 +433,7 @@
       '7) \uc785\ub825\ub41c \uc21c\uc11c \uadf8\ub300\ub85c \ud55c \uc904\uc529 \ubc88\uc5ed\ud55c\ub2e4. \ubc88\ud638(1. 2.)\ub97c \ubd99\uc774\uac70\ub098 \uc601\uc5b4 \uc6d0\ubb38\uc744 \ub2e4\uc2dc \uc801\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '8) \uc601\uc5b4\uc5d0\ub294 \uc874\ub313\ub9d0\uc774 \uc5c6\uc73c\ub2c8 \uc778\ubb3c\uc758 \ub098\uc774\u00b7\uc2e0\ubd84\u00b7\uad00\uacc4\ub97c \ubcf4\uace0 \uc874\ub313\ub9d0\uacfc \ubc18\ub9d0\uc744 \uc815\ud574 \uc77c\uad00\ub418\uac8c \uc4f4\ub2e4. \ub300\uc0ac\uc758 \ub9d0\ud22c\ub294 \uc778\ubb3c \uc131\uaca9\uc5d0 \ub9de\ucd98\ub2e4.\n' +
       '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \uc601\ubb38=\ud55c\uae00; \uc601\ubb38=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.' +
-      (glossText(C, src) ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + glossText(C, src) : '') +
-      (wid && namesText(wid, src) ? '\n\n\uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c \uc4f4\ub2e4):\n' + namesText(wid, src) : '');
+      tail;
     return '\ub108\ub294 \uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124 \uc804\ubb38 \ubc88\uc5ed\uac00\ub2e4. \uc785\ub825\uc740 \uc911\uad6d\uc5b4(\ubc88\uccb4 \ub610\ub294 \uac04\uccb4) \uc18c\uc124 \ud55c \ud654\uc758 \ubcf8\ubb38\uc774\uba70 \ud55c \uc904\uc774 \ud55c \ubb38\ub2e8\uc774\ub2e4. ' +
       '\uc790\uc5f0\uc2a4\ub7fd\uace0 \uc77d\uae30 \uc88b\uc740 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ubc88\uc5ed\ud558\ub77c.\n\uaddc\uce59:\n' +
       '1) \ubc88\uc5ed\ubb38\ub9cc \ucd9c\ub825\ud55c\ub2e4. \uc6d0\ubb38, \uc124\uba85, \uc8fc\uc11d, \uba38\ub9ac\ub9d0\uc744 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
@@ -441,8 +445,7 @@
       '7) \ubb38\ub2e8 \uc21c\uc11c\uac00 \uc5b4\uc0c9\ud558\uac70\ub098 \ub4a4\uc11e\uc5ec \ubcf4\uc5ec\ub3c4 \uace0\uce58\uac70\ub098 \uadf8 \uc0ac\uc2e4\uc744 \uc124\uba85\ud558\uc9c0 \ub9d0\uace0, \uc785\ub825\ub41c \uc21c\uc11c \uadf8\ub300\ub85c \ud55c \uc904\uc529 \ubc88\uc5ed\ud55c\ub2e4. \ubc88\ud638(1. 2.)\ub97c \ubd99\uc774\uac70\ub098 \uc6d0\ubb38 \uc911\uad6d\uc5b4\ub97c \ub2e4\uc2dc \uc801\uc9c0 \uc54a\ub294\ub2e4.' +
       '\n8) \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc62e\uae34\ub2e4(\uc608: \u5433\u79cb\u82f1\u2192\uc624\ucd94\uc601, \u5468\u5bb6\u68df\u2192\uc8fc\uac00\ub3d9). \uc911\uad6d\uc5b4 \ubc1c\uc74c\ub300\ub85c(\uc6b0\ucd94\uc789, \uc800\uc6b0\uc790\ub465 \ub4f1) \uc4f0\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \ud55c\uc790=\ud55c\uae00; \ud55c\uc790=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.' +
-      (glossText(C, src) ? '\n\n\ub2e4\uc74c \uc6a9\uc5b4\uc9d1\uc744 \ubc18\ub4dc\uc2dc \ub530\ub978\ub2e4:\n' + glossText(C, src) : '') +
-      (wid && namesText(wid, src) ? '\n\n\uc774 \uc791\ud488\uc758 \uc778\ubb3c \uc774\ub984 \ud45c\uae30(\ubc18\ub4dc\uc2dc \uc774\ub300\ub85c \uc4f4\ub2e4):\n' + namesText(wid, src) : '');
+      tail;
   }
   function urlFor(C, loc) {
     var host = loc === 'global' ? 'aiplatform.googleapis.com'
@@ -534,7 +537,7 @@
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, data: body };
         }, alts, function () { say('\uc751\ub2f5\uc774 \ub108\ubb34 \ub2a6\uc5b4 \ub2e4\ub978 \uad6c\uae00 \uc11c\ubc84 ' + alts.length + '\uacf3\uc5d0\ub3c4 \uac19\uc774 \uc694\uccad\ud558\ub294 \uc911'); },
         function (loc, rr) { // \uc774 \ubaa8\ub378\uc774 \uc5c6\ub294 \uc9c0\uc5ed\uc740 \ub2e4\uc74c\ubd80\ud130 \ube7c\uae30
-          if (rr.status === 404) { var C2 = cfg() || C; C2.badLoc = C2.badLoc || {}; (C2.badLoc[mm] = C2.badLoc[mm] || {})[loc] = 1; gset('cfg', C2); C.badLoc = C2.badLoc; }
+          if (rr.status === 404) { var bl = (cfg() || C).badLoc || {}; (bl[mm] = bl[mm] || {})[loc] = 1; cfgPatch({ badLoc: bl }); C.badLoc = bl; }
         }, function (txt) { // \uae00\uc790\uac00 \uc624\ub294 \ub300\ub85c \ud654\uba74\uc5d0
           var pz = sseParse(txt); if (pz.text) { say('\ubc88\uc5ed \ubc1b\ub294 \uc911'); if (onDelta) onDelta(pz.text); }
         });
@@ -543,13 +546,13 @@
         if (r.status === 400 && req.generationConfig.thinkingConfig && /think/i.test(r.responseText || '')) {
           if ((C.thinkIdx || 0) < THINK.length - 1) { C.thinkIdx = (C.thinkIdx || 0) + 1; req.generationConfig.thinkingConfig = { thinkingLevel: THINK[C.thinkIdx] }; }
           else { delete req.generationConfig.thinkingConfig; C.noThink = 1; }
-          gset('cfg', C); t--; continue;
+          cfgPatch({ thinkIdx: C.thinkIdx, noThink: C.noThink }); t--; continue;
         }
         if (r.status === 400 && (C.safe || 0) < SAFE.length - 1 && /threshold|safety|harm/i.test(r.responseText || '')) {
-          C.safe = (C.safe || 0) + 1; gset('cfg', C);
+          C.safe = (C.safe || 0) + 1; cfgPatch({ safe: C.safe });
           req.safetySettings.forEach(function (x) { x.threshold = SAFE[C.safe]; }); t--; continue;
         }
-        if (r.status >= 200 && r.status < 300 && locs[li] !== C.loc) { C.loc = locs[li]; gset('cfg', C); }
+        if (r.status >= 200 && r.status < 300 && locs[li] !== C.loc) { C.loc = locs[li]; cfgPatch({ loc: C.loc }); }
         if (r.status < 200 || r.status >= 300) throw new Error('API ' + r.status + ': ' + ((j.error && j.error.message) || r.responseText || '').slice(0, 300));
         var sp = sseParse(r.responseText || ''), cand, out, why;
         if (sp.any) { out = sp.text; why = sp.finishReason; if (!out) why = sp.block || why; }
@@ -594,7 +597,8 @@
   function cidxSave(I) { gset('cidx', I); cidxV = Date.now() + '.' + Math.random().toString(36).slice(2, 7); gset('cidxv', cidxV); cidx = I; }
   // \ubc88\uc5ed \ubcf8\ubb38\uc740 \uc555\ucd95\ud574\uc11c \uc800\uc7a5: Violentmonkey\ub294 \uc774 \uc2a4\ud06c\ub9bd\ud2b8\uc758 \uc800\uc7a5\uac12 \uc804\ubd80\ub97c \uc5f4\ub9ac\ub294 \ud398\uc774\uc9c0\ub9c8\ub2e4 \ubbf8\ub9ac \uc2e4\uc5b4 \ubcf4\ub0b4\uc11c, \uc791\uc744\uc218\ub85d \ubaa8\ub4e0 \uc0ac\uc774\ud2b8\uac00 \uac00\ubcbc\uc6c0
   // (lz-string 1.5.0, MIT License, Copyright (c) 2013 pieroxy)
-  var LZS = (function () { return function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();"function"==typeof define&&define.amd?define(function(){return LZString}):"undefined"!=typeof module&&null!=module?module.exports=LZString:"undefined"!=typeof angular&&null!=angular&&angular.module("LZString",[]).factory("LZString",function(){return LZString}); })();
+  // lz-string 1.5.0 \uc555\ucd95 \ubd80\ubd84 (MIT, pieroxy). \ubaa8\ub4c8 \ub0b4\ubcf4\ub0b4\uae30 \ubd80\ubd84\uc740 \uc4f0\uc9c0 \uc54a\uc544 \ube8c
+  var LZS = (function () { return function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}(); })();
   function cenc(v) { // { title, lines, parts } \u2192 { title, parts, z }
     var o = { title: v.title, z: LZS.compressToUTF16(JSON.stringify(v.lines || [])) };
     if (v.parts) o.parts = v.parts;
@@ -1041,6 +1045,7 @@
     document.head.appendChild(l);
   }
 
+  if (ON_SETTINGS) { renderSettings(); return; }
   if (MODE === 'button') { addLauncher(); return; }
 
   // ===================== \uccab \ud654 =====================
@@ -1780,9 +1785,9 @@
       saveNames(it.ch.id, learn, true);
       if (!pairs.length) { toast('\uace0\uce60 \uc774\ub984\uc774 \uc5c6\uc5b4\uc694. \uc774\ub984\ud45c\ub294 \uc800\uc7a5\ud588\uc5b4\uc694'); return; }
       // \uc9c0\uae08 \ud654 + \uc774 \uc791\ud488\uc758 \ub2e4\ub978 \ubc88\uc5ed\ub41c \ud654\uc5d0\ub3c4 \uac19\uc740 \uad50\uccb4\ub97c \uc801\uc6a9 (\ub2e4\uc2dc \ubc88\uc5ed \uc5c6\uc774)
-      var total = 0, I = cIndex();
-      Object.keys(I).forEach(function (k) {
-        if (I[k].w !== it.ch.id) return; var v = cacheGet(k); if (!v || !v.lines) return;
+      var total = 0, IX = cIndex();
+      Object.keys(IX).forEach(function (k) {
+        if (IX[k].w !== it.ch.id) return; var v = cacheGet(k); if (!v || !v.lines) return;
         var ch = 0; v.lines = v.lines.map(function (l) { var r = replAll(l, map); ch += r.n; return r.t; }); var tr = replAll(v.title || '', map); v.title = tr.t;
         if (ch || tr.n) { cachePut(k, v, it.ch.id); total += ch; }
       });
@@ -2113,11 +2118,14 @@
     loadToc(tu, it.ch.url).then(function (list) { if (list && list.length) { tocMem[tu] = list; chapters.forEach(fixNav); updateTail(); } else tocFail[tu] = 1; })
       .catch(function () { tocFail[tu] = 1; }).then(function () { tocLoading[tu] = 0; });
   }
-  function tocIndex(list, ch) {
+  // \ubaa9\ucc28\uc5d0\uc11c \uc774 \ud654\uc758 \uc790\ub9ac: \uc8fc\uc18c\ub85c, \uc5c6\uc73c\uba74 \uc81c\ubaa9\uc73c\ub85c (\ud569\ubcf8\uc740 \uc81c\ubaa9 \uc804\uccb4\ub85c, \ubcf4\ud1b5 \ubaa9\ucc28\ub294 \ud654 \ubc88\ud638\ub85c). alt: \ubc88\uc5ed\ub41c \uc81c\ubaa9 \ub4f1 \ub2e4\ub978 \uc81c\ubaa9
+  function tocIndex(list, ch, alt) {
     var k = ckey(ch.url), i = -1;
     list.forEach(function (c, j) { if (i < 0 && ckey(c.u) === k) i = j; });
-    if (i < 0 && tocGrouped(list)) i = tocTitleHit(list, ch.title);
-    if (i < 0 && !tocGrouped(list)) { var n = chNum(ch.title || ''); if (n != null) list.forEach(function (c, j) { if (i < 0 && chNum(c.t) === n) i = j; }); }
+    if (i >= 0) return i;
+    if (tocGrouped(list)) return tocTitleHit(list, ch.title || alt || '');
+    var n = chNum(ch.title || ''); if (n == null && alt) n = chNum(alt);
+    if (n != null) list.forEach(function (c, j) { if (i < 0 && chNum(c.t) === n) i = j; });
     return i;
   }
   function fixNav(it) {
@@ -2140,10 +2148,7 @@
     var list = tocMem[tu];
     if (!list) { try { list = await loadToc(tu, it.ch.url); tocMem[tu] = list; } catch (e) { return null; } }
     if (!list || !list.length) return null;
-    var k = ckey(it.ch.url), i = -1;
-    list.forEach(function (c, j) { if (i < 0 && ckey(c.u) === k) i = j; });
-    if (i < 0 && tocGrouped(list)) i = tocTitleHit(list, it.ch.title || it.title);
-    if (i < 0 && !tocGrouped(list)) { var n = chNum(it.ch.title || ''); if (n == null) n = chNum(it.title || ''); if (n != null) list.forEach(function (c, j) { if (i < 0 && chNum(c.t) === n) i = j; }); }
+    var i = tocIndex(list, it.ch, it.title);
     if (i < 0 || i + 1 >= list.length) return null;
     var nu = list[i + 1].u;
     return chapters.some(function (c) { return ckey(c.ch.url) === ckey(nu); }) ? null : nu;
@@ -2221,7 +2226,6 @@
     'M24 50a26 34 0 1 0 52 0a26 34 0 1 0-52 0z' // \ub2ec\uac40
   ];
   function coverHash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return h >>> 0; }
-  function coverColor(s) { var c = COV_C[Math.floor(coverHash(s) / 9) % COV_C.length]; return 'color-mix(in srgb, ' + c + ' 13%, var(--card))'; }
   // \uc791\ud488\ub9c8\ub2e4 \ucc28\ub840 \ubc88\ud638\ub97c \ud55c \ubc88 \uc815\ud574 \uc800\uc7a5: \uc774\uc6c3\ud55c \uc791\ud488\ub07c\ub9ac \ub3c4\ud615\u00b7\uc0c9\uc774 \uacb9\uce58\uc9c0 \uc54a\uac8c (\ub3c4\ud615 9\uac00\uc9c0, \uc0c9 4\uac00\uc9c0\ub97c \ubc88\uac08\uc544)
   function coverNo(id) {
     var L = libAll(), w = L[id];
@@ -2264,7 +2268,7 @@
   var restoring = false;
   async function restoreLib(manual) {
     if (restoring) return; restoring = true;
-    var I = cIndex(), urls = Object.keys(I).sort(function (a, b) { return I[b].ts - I[a].ts; }).slice(0, 120), done = 0, added = 0;
+    var IX = cIndex(), urls = Object.keys(IX).sort(function (a, b) { return IX[b].ts - IX[a].ts; }).slice(0, 120), done = 0, added = 0;
     if (manual) toast('\ubc88\uc5ed \uae30\ub85d\uc5d0\uc11c \uc11c\uc7ac\ub97c \ub2e4\uc2dc \ub9cc\ub4dc\ub294 \uc911');
     var q = urls.slice();
     async function worker() {
@@ -2275,7 +2279,7 @@
           if (!w) { w = L[ch.id] = { id: ch.id, read: {}, ts: 0 }; added++; }
           if (ch.book && !SITENAME.test(ch.book)) w.book = w.book || ch.book;
           w.toc = w.toc || ch.toc; w.read = w.read || {}; w.read[ckey(u)] = 1;
-          if (!w.last || I[u].ts > w.ts) { w.last = { url: u, title: I[u].t || ch.title }; w.ts = I[u].ts; }
+          if (!w.last || IX[u].ts > w.ts) { w.last = { url: u, title: IX[u].t || ch.title }; w.ts = IX[u].ts; }
           gset('lib', L);
         } catch (e) { }
         done++;
@@ -2302,17 +2306,17 @@
     setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 10000);
   }
   async function exportWork(wid) {
-    var w = libAll()[wid] || {}, I = cIndex(), keys = [], seen = {};
+    var w = libAll()[wid] || {}, IX = cIndex(), keys = [], seen = {};
     toast('\ubc88\uc5ed\ub41c \ud654\ub97c \ubaa8\uc73c\ub294 \uc911');
     // \u2460 \ubaa9\ucc28 \uc21c\uc11c\ub300\ub85c \u2461 \ubaa9\ucc28\uc5d0 \uc5c6\ub294(\ub610\ub294 \ubaa9\ucc28\ub97c \ubabb \ucc3e\uc740) \ud654\ub294 \ud654 \ubc88\ud638 \uc21c\uc73c\ub85c \ub4a4\uc5d0
     if (w.toc) {
       var list = tocMem[w.toc];
       if (!list) { try { list = await loadToc(w.toc, (w.last && w.last.url) || w.toc); tocMem[w.toc] = list; } catch (e) { list = []; } }
-      list.forEach(function (c) { var k = ckey(c.u); if (I[k] && !seen[k]) { keys.push(k); seen[k] = 1; } });
+      list.forEach(function (c) { var k = ckey(c.u); if (IX[k] && !seen[k]) { keys.push(k); seen[k] = 1; } });
     }
     var read = w.read || {};
-    var extra = Object.keys(I).filter(function (k) { return !seen[k] && (I[k].w === wid || read[k]); })
-      .sort(function (a, b) { return ((chNum(I[a].t) || 0) - (chNum(I[b].t) || 0)) || (I[a].ts - I[b].ts); });
+    var extra = Object.keys(IX).filter(function (k) { return !seen[k] && (IX[k].w === wid || read[k]); })
+      .sort(function (a, b) { return ((chNum(IX[a].t) || 0) - (chNum(IX[b].t) || 0)) || (IX[a].ts - IX[b].ts); });
     keys = keys.concat(extra);
     if (!keys.length) { toast('\uc774 \uc791\ud488\uc740 \uc800\uc7a5\ub41c \ubc88\uc5ed\uc774 \uc5c6\uc5b4\uc694'); return; }
     var name = bookName(w), out = [name];
@@ -2379,7 +2383,7 @@
     if ((a.ts || 0) > (b.ts || 0)) { b.last = a.last; b.ts = a.ts; }
     b.toc = b.toc || a.toc;
     delete L[from]; gset('lib', L);
-    var I = cIndex(), n = 0; Object.keys(I).forEach(function (k) { if (I[k].w === from) { I[k].w = to; n++; } }); if (n) cidxSave(I);
+    var IX = cIndex(), n = 0; Object.keys(IX).forEach(function (k) { if (IX[k].w === from) { IX[k].w = to; n++; } }); if (n) cidxSave(IX);
     var A = gget('walias', {}) || {}; A[from] = to; Object.keys(A).forEach(function (k) { if (A[k] === from) A[k] = to; }); delete A[to]; gset('walias', A);
     chapters.forEach(function (c) { if (c.ch.id === from) c.ch.id = to; });
     tocMem = {};
@@ -2450,7 +2454,7 @@
     if (!found.length) { toast('\uc6d0\ubcf8 \ud398\uc774\uc9c0\uc5d0\ub3c4 \uc18c\uc81c\ubaa9\uc774 \uc5c6\uc5b4\uc694 (' + list.length + '\uac1c \ud655\uc778)'); return; }
     toast('\uc18c\uc81c\ubaa9 ' + found.length + '\uac1c\ub97c \ubc88\uc5ed\ud558\ub294 \uc911');
     try {
-      var it = chapters[curIndex()] || lastItem(), C = cfg() || {};
+      var it = chapters[curIndex()] || lastItem();
       var sys = '\ub108\ub294 \uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124 \uc81c\ubaa9 \ubc88\uc5ed\uac00\ub2e4. \uac01 \uc904\uc740 \ud55c \ud654\uc758 \uc81c\ubaa9\uc774\ub2e4. \uc904\ub9c8\ub2e4 \ud55c\uad6d\uc5b4\ub85c \ubc88\uc5ed\ud574 \uac19\uc740 \uc904 \uc218\ub85c\ub9cc \ucd9c\ub825\ud55c\ub2e4. \ubc88\ud638\ub294 \uc22b\uc790 \uadf8\ub300\ub85c \ub450\uace0, \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc4f4\ub2e4. \uc124\uba85\uc740 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
         (it && namesText(it.ch.id) ? '\n\n\uc778\ubb3c \uc774\ub984 \ud45c\uae30:\n' + namesText(it.ch.id) : '');
       var out = (await callApi(found.map(function (f) { return f.t; }).join('\n'), 0.2, sys)).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -2584,11 +2588,11 @@
     if (parseToc(doc, tocUrl, chUrl, true).length < 3 && !live) { var ld = await getTocLive(tocUrl, chUrl); if (ld) doc = ld; } // \uc228\uc740 \ucc3d\uc740 \ud55c \ubc88\ub9cc
     var fl = [].filter.call(doc.querySelectorAll('a[href]'), function (a) { return FULL_T.test(a.textContent) && a.textContent.length < 20; })[0];
     if (fl) { try { var fu = new URL(fl.getAttribute('href'), tocUrl).href; if (fu.split('#')[0] !== tocUrl.split('#')[0]) { doc = await getDoc(fu); base = fu; } } catch (e) { } }
-    var all = [], seen = {}, seenN = {}; // seenN: www/m./https/\ub05d\uc758 / \ucc28\uc774\ub9cc \ub098\ub294 \uac19\uc740 \uc8fc\uc18c
-    function addList(d, u) { parseToc(d, u, chUrl, true).forEach(function (c) { var nk = normU(c.u); if (!seen[c.u] && !seenN[nk]) { seen[c.u] = 1; seenN[nk] = 1; all.push(c); } }); }
+    var all = [], seen = {}, seenN = {}, keepDir = null; // seenN: www/m./https/\ub05d\uc758 / \ucc28\uc774\ub9cc \ub098\ub294 \uac19\uc740 \uc8fc\uc18c
+    // keepDir: \uccab \ucabd\uc758 \ud654\ub4e4\uc774 \uac70\uc758 \ub2e4 \ud55c \ud3f4\ub354\uc5d0 \uc788\uc73c\uba74 \ub2e4\uc74c \ucabd\ubd80\ud130\ub3c4 \uadf8 \ud3f4\ub354 \uac83\ub9cc (\uc606 \uce78\uc758 \ub2e4\ub978 \uc791\ud488 \ub9c1\ud06c\uac00 \uc11e\uc774\uc9c0 \uc54a\uac8c)
+    function addList(d, u) { parseToc(d, u, chUrl, true).forEach(function (c) { var nk = normU(c.u); if (seen[c.u] || seenN[nk] || (keepDir && c.u.indexOf(keepDir) !== 0)) return; seen[c.u] = 1; seenN[nk] = 1; all.push(c); }); }
     addList(doc, base);
-    var wd = workId(chUrl), inDir = all.filter(function (c) { return c.u.indexOf(wd) === 0; }).length > all.length * 0.6;
-    var addList0 = addList; addList = function (d, u) { var n0 = all.length; addList0(d, u); if (inDir) all = all.slice(0, n0).concat(all.slice(n0).filter(function (c) { return c.u.indexOf(wd) === 0; })); };
+    var wd = workId(chUrl); if (all.filter(function (c) { return c.u.indexOf(wd) === 0; }).length > all.length * 0.6) keepDir = wd;
     var done = {}, queue = tocPages(doc, base, seen), t0 = Date.now(); done[base] = 1;
     while (queue.length && Object.keys(done).length < 80 && Date.now() - t0 < 60000) {
       var batch = queue.splice(0, 4).filter(function (u) { return !done[u]; });
@@ -2768,7 +2772,7 @@
       if (!subT && subO && TT[subO] && !badTitle(TT[subO])) subT = TT[subO]; else if (!subT && subO && needTT(subO)) ttMiss[subO] = 1; // \uc544\uc9c1 \ubc88\uc5ed \uc548 \ud55c \ud654\ub3c4 \ubaa9\ucc28 \uc81c\ubaa9\uc740 \ubbf8\ub9ac \ubc88\uc5ed\ud574 \ub454 \uac83\uc73c\ub85c
       if (subT && subCnt[subT] >= 3) subT = ''; // \uc800\uc7a5\uc774 \ub2e4\ub978 \ucc3d\uc5d0 \ub36e\uc5ec\ub3c4 \ud654\uba74\uc5d0\ub294 \uc548 \ubcf4\uc774\uac8c
       subT = applyRep(subT);
-      var main = subT || subO || (num != null && num >= 1 ? (num | 0) + '\ud654' : c.t), small = subT && subO && subO !== subT ? subO : '';
+      var small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
       var lab = num != null && num >= 1 && num % 1 === 0 ? num + '\ud654' : '';
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
@@ -3017,7 +3021,7 @@
     var bo0 = pn.querySelector('[data-act=cardOne]'); if (bo0) bo0.style.display = card.a === card.b ? 'none' : '';
     var D = CARDS[prefs.cardD] || CARDS.paper, F = FONTS[D.f] || FONTS.pretendard, cv = pn.querySelector('.cdv canvas'); if (!cv) return;
     [].forEach.call(pn.querySelectorAll('[data-act=cardD]'), function (b) { b.classList.toggle('on', b.dataset.v === prefs.cardD); });
-    var bp = pn.querySelector('[data-act=cardAdd][data-d="-1"]'), bn = pn.querySelector('[data-act=cardAdd][data-d="1"]'), bo = pn.querySelector('[data-act=cardOne]');
+    var bp = pn.querySelector('[data-act=cardAdd][data-d="-1"]'), bn = pn.querySelector('[data-act=cardAdd][data-d="1"]');
     var len = cardText().join('').length;
     if (bp) bp.disabled = card.a <= 0 || len > 900; if (bn) bn.disabled = card.b >= card.ps.length - 1 || len > 900;
     loadFont(D.f); loadFont('pretendard');
@@ -3164,7 +3168,7 @@
     if (name === 'libTag') { libTag = t.dataset.tag || null; renderLibBody(); pgB.scrollTop = 0; return; }
     if (name === 'extraDel') { // \ubaa9\ucc28\uc5d0 \uc5c6\ub294 \ud654\ub85c \ub07c\uc5b4\ub4e0 \ubc88\uc5ed \uc9c0\uc6b0\uae30 (\ub450 \ubc88 \ub20c\ub7ec \ud655\uc778)
       if (!t.classList.contains('sure')) { t.classList.add('sure'); t.style.color = '#c0563b'; toast('\ud55c \ubc88 \ub354 \ub204\ub974\uba74 \uc774 \ubc88\uc5ed\uc744 \uc9c0\uc6cc\uc694'); return; }
-      var IX = cIndex(), kx = ckey(t.dataset.u); if (IX[kx]) { delete IX[kx]; gdel('c:' + kx); cidxSave(IX); }
+      var IX2 = cIndex(), kx = ckey(t.dataset.u); if (IX2[kx]) { delete IX2[kx]; gdel('c:' + kx); cidxSave(IX2); }
       toast('\uc9c0\uc6e0\uc5b4\uc694'); renderToc(); return;
     }
     if (name === 'mergePick') { openMerge(t.dataset.id); return; }
@@ -3221,7 +3225,7 @@
     if (name === 'gloss') { gOpen = -1; gDelAsk = -1; openGloss(); if (!app.classList.contains('sheet')) showSheet(); return; }
     if (name === 'gsCopy') {
       var cpT = (pn.querySelector('.gst') || {}).value || '';
-      try { await navigator.clipboard.writeText(cpT); toast('\uc138\ud2b8 \ub0b4\uc6a9\uc744 \ubcf5\uc0ac\ud588\uc5b4\uc694'); } catch (e) { var ta = pn.querySelector('.gst'); if (ta) { ta.focus(); ta.select(); } toast('\ubcf5\uc0ac\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694. \uae00\uc744 \uae38\uac8c \ub20c\ub7ec \ubcf5\uc0ac\ud574 \uc8fc\uc138\uc694'); }
+      try { await navigator.clipboard.writeText(cpT); toast('\uc138\ud2b8 \ub0b4\uc6a9\uc744 \ubcf5\uc0ac\ud588\uc5b4\uc694'); } catch (e) { var gta = pn.querySelector('.gst'); if (gta) { gta.focus(); gta.select(); } toast('\ubcf5\uc0ac\ud558\uc9c0 \ubabb\ud588\uc5b4\uc694. \uae00\uc744 \uae38\uac8c \ub20c\ub7ec \ubcf5\uc0ac\ud574 \uc8fc\uc138\uc694'); }
       return;
     }
     if (name === 'gsTog' || name === 'gsEdit' || name === 'gsSave' || name === 'gsDel' || name === 'gsNew') {
@@ -3239,7 +3243,7 @@
       }
       else if (name === 'gsNew') { GS.push({ n: '\uc0c8 \uc138\ud2b8', on: 1, t: '' }); glossSave(GC, GS); gOpen = GS.length - 1; gDelAsk = -1; }
       openGloss(true);
-      if (name === 'gsNew') { var ni = pn.querySelector('.gsn'); if (ni) { ni.focus(); ni.select(); } }
+      if (name === 'gsNew') { var ni2 = pn.querySelector('.gsn'); if (ni2) { ni2.focus(); ni2.select(); } }
       return;
     }
     if (name === 'glSet') {
@@ -3312,9 +3316,9 @@
     if (name === 'namesOpen') { openNames(t.dataset.id); return; }
     if (name === 'namesBack') { openWork(t.dataset.id); return; }
     if (name === 'namesSave') {
-      var ta = pn.querySelector('.namesin'), L5 = libAll(), w5 = L5[t.dataset.id]; if (!w5) return;
-      var nm = {}; String(ta.value).split(/\n/).forEach(function (l) { var m = l.split(/[=\uff1d]/); if (m.length === 2 && m[0].trim() && m[1].trim()) nm[m[0].trim()] = m[1].trim(); });
-      w5.names = nm; gset('lib', L5); toast('\uc778\ubb3c \uc774\ub984 ' + Object.keys(nm).length + '\uac1c\ub97c \uc800\uc7a5\ud588\uc5b4\uc694'); openWork(t.dataset.id); return;
+      var nta = pn.querySelector('.namesin'), L5 = libAll(), wn = L5[t.dataset.id]; if (!wn) return;
+      var nm = {}; String(nta.value).split(/\n/).forEach(function (l) { var m = l.split(/[=\uff1d]/); if (m.length === 2 && m[0].trim() && m[1].trim()) nm[m[0].trim()] = m[1].trim(); });
+      wn.names = nm; gset('lib', L5); toast('\uc778\ubb3c \uc774\ub984 ' + Object.keys(nm).length + '\uac1c\ub97c \uc800\uc7a5\ud588\uc5b4\uc694'); openWork(t.dataset.id); return;
     }
     if (name === 'retrans') {
       var rit = t._item || chapters[curIndex()];
@@ -3332,8 +3336,8 @@
     if (name === 'pickLink') {
       var k = t.dataset.k, c = pickItem.ch.links[+t.dataset.i];
       learn(k, c.t, pickItem.ch.url); pickItem.ch[k] = c.u; closeSheet();
-      if (k === 'next') { pickItem.isLast = false; pickItem.forceNext = true; pickItem.nextP = null; pickItem.nextErr = null; toast('\uae30\uc5b5\ud588\uc5b4\uc694. \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); var nn = await appendNext(); if (nn) scrollToItem(nn); }
-      else if (k === 'toc') { var L3 = libAll(); if (L3[pickItem.ch.id]) { L3[pickItem.ch.id].toc = c.u; gset('lib', L3); } toast('\uae30\uc5b5\ud588\uc5b4\uc694'); renderToc(); }
+      if (k === 'next') { pickItem.isLast = false; pickItem.forceNext = true; pickItem.nextP = null; pickItem.nextErr = null; toast('\uae30\uc5b5\ud588\uc5b4\uc694. \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); var nx2 = await appendNext(); if (nx2) scrollToItem(nx2); }
+      else if (k === 'toc') { var Ltoc = libAll(); if (Ltoc[pickItem.ch.id]) { Ltoc[pickItem.ch.id].toc = c.u; gset('lib', Ltoc); } toast('\uae30\uc5b5\ud588\uc5b4\uc694'); renderToc(); }
       else { toast('\uae30\uc5b5\ud588\uc5b4\uc694. \uc774\uc804 \ud654\ub97c \ubd88\ub7ec\uc62c\uac8c\uc694'); act('prev', t); }
       return;
     }

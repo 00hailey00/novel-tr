@@ -1,0 +1,17 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx,sent}=await L.setup();await ctx.grantPermissions(['clipboard-read','clipboard-write']);
+const R=await ctx.newPage();R.on('pageerror',e=>console.log('ERR',e.message));await R.goto('http://localhost:8765/zh/c1.html#nvtr1');
+await R.evaluate(c=>{localStorage.clear();c.gs=[{n:'지침',on:1,t:'1. 한국어로 번역하세요.\n皇阿瑪 / 皇阿玛 → 아바마마'},{n:'용어',on:1,t:'* 太后=태후, 走進屋=걸어들어가다, 看見=보다. 爷=나리'}];localStorage.setItem('__gm_cfg',JSON.stringify(c));localStorage.setItem('__gm_nvtrPrefs',JSON.stringify({auto:0,pre:0,v:2,theme:'green'}));},L.cfg);
+await R.evaluate(s=>eval(s),L.shim+L.US);await R.waitForTimeout(3500);
+console.log('sys gloss:',JSON.stringify(sent[0].sys.split('용어집을 반드시 따른다:\n')[1].split('\n\n')[0]));
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.bot [data-act=aa]').tap();await R.waitForTimeout(400);
+await R.locator('[data-act=gloss]').tap();await R.waitForTimeout(300);
+console.log('counts:',(await R.locator('.gsname').allTextContents()).join('|'));
+await R.locator('[data-act=gsEdit]').nth(1).tap();await R.waitForTimeout(200);
+const prevented=await R.locator('.gst').evaluate(t=>{const e=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,composed:true});t.dispatchEvent(e);return e.defaultPrevented;});
+const prevented2=await R.locator('.gsname').first().evaluate(t=>{const e=new MouseEvent('contextmenu',{bubbles:true,cancelable:true,composed:true});t.dispatchEvent(e);return e.defaultPrevented;});
+console.log('contextmenu blocked on textarea:',prevented,'| on button:',prevented2);
+await R.locator('[data-act=gsCopy]').tap();await R.waitForTimeout(300);
+console.log('clip:',JSON.stringify(await R.evaluate(()=>navigator.clipboard.readText())),'toast:',await R.locator('.toast').textContent());
+await R.screenshot({path:'./out/gcopy.png'});
+await b.close();})();

@@ -1,0 +1,52 @@
+{
+ "root": true,
+ "env": {
+  "browser": true,
+  "es2021": true
+ },
+ "parserOptions": {
+  "ecmaVersion": 2022,
+  "sourceType": "script"
+ },
+ "globals": {
+  "GM_getValue": "readonly",
+  "GM_setValue": "readonly",
+  "GM_deleteValue": "readonly",
+  "GM_listValues": "readonly",
+  "GM_xmlhttpRequest": "readonly",
+  "GM_registerMenuCommand": "readonly",
+  "GM_info": "readonly",
+  "GM": "readonly",
+  "LZString": "readonly",
+  "GM_addValueChangeListener": "readonly",
+  "unsafeWindow": "readonly",
+  "exportFunction": "readonly"
+ },
+ "rules": {
+  "no-undef": "error",
+  "no-unused-vars": [
+   "warn",
+   {
+    "vars": "all",
+    "args": "none",
+    "caughtErrors": "none"
+   }
+  ],
+  "no-redeclare": "error",
+  "no-dupe-keys": "error",
+  "no-unreachable": "error",
+  "no-shadow": "off",
+  "no-func-assign": "error",
+  "no-self-assign": "error",
+  "no-dupe-else-if": "error",
+  "no-duplicate-case": "error",
+  "no-cond-assign": [
+   "warn",
+   "except-parens"
+  ],
+  "no-empty": "off",
+  "no-useless-escape": "off",
+  "no-constant-condition": "off",
+  "no-inner-declarations": "off"
+ }
+}

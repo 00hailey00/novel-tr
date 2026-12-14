@@ -1,0 +1,17 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx}=await L.setup();const R=await L.open(ctx,'http://localhost:8765/zh/c1.html#nvtr1');await R.waitForTimeout(3000);
+await R.evaluate(()=>{const Lb=JSON.parse(localStorage.getItem('__gm_lib'));const now=Date.now();
+ Lb['fox|A']={id:'fox|A',book:'Watch Movie',bookKo:'영화 보기',ts:now-5000,last:{url:'https://18.foxaholic.com/novel/x/chapter-1/',title:'제1화'},read:{a:1},tags:['로판']};
+ Lb['fox|B']={id:'fox|B',book:'Imprisoned in Another World',bookKo:'이세계에 갇혀',ts:now-1000,last:{url:'https://18.foxaholic.com/novel/x/chapter-3/',title:'제3화'},read:{b:1}};
+ localStorage.setItem('__gm_lib',JSON.stringify(Lb));const I=JSON.parse(localStorage.getItem('__gm_cidx'));I['https://18.foxaholic.com/novel/x/chapter-1/']={t:'제1화',ts:1,w:'fox|A'};localStorage.setItem('__gm_c:https://18.foxaholic.com/novel/x/chapter-1/','{"title":"제1화","lines":["a"]}');localStorage.setItem('__gm_cidx',JSON.stringify(I));localStorage.setItem('__gm_cidxv','"m'+now+'"');});
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.top [data-act=lib]').tap();await R.waitForTimeout(800);
+const tile=R.locator('.tile',{hasText:'영화 보기'});const bb=await tile.boundingBox();await R.mouse.move(bb.x+bb.width/2,bb.y+bb.height/3);await R.mouse.down();await R.waitForTimeout(650);await R.mouse.up();await R.waitForTimeout(500);
+await R.locator('[data-act=mergePick]').tap();await R.waitForTimeout(400);
+console.log('options:',(await R.locator('[data-act=mergeDo]').allTextContents()).join(' | '));
+await R.screenshot({path:'./out/merge.png'});
+await R.locator('[data-act=mergeDo]').first().tap();await R.waitForTimeout(500);
+console.log('toast:',await R.locator('.toast').textContent());
+const st=await R.evaluate(()=>({lib:Object.keys(JSON.parse(localStorage.getItem('__gm_lib'))),B:JSON.parse(localStorage.getItem('__gm_lib'))['fox|B'],w:JSON.parse(localStorage.getItem('__gm_cidx'))['https://18.foxaholic.com/novel/x/chapter-1/'].w,alias:localStorage.getItem('__gm_walias')}));
+console.log(JSON.stringify(st));
+console.log('tiles:',(await R.locator('.tile b').allTextContents()).join(' | '));
+await b.close();})();

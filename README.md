@@ -1,2 +1,53 @@
 # novel-tr
-novel-tr
+
+중국어와 영어 웹소설을 Vertex AI(Gemini)로 번역해 읽기 화면으로 보여 주는 유저스크립트예요. Firefox와 Violentmonkey에서 써요.
+
+- 설치: [novel-tr.user.js](https://raw.githubusercontent.com/00hailey00/novel-tr/main/novel-tr.user.js)
+- 설정: [settings.html](https://00hailey00.github.io/novel-tr/settings.html)
+  - 서비스 계정 키는 이 페이지에서만 넣어요.
+  - 키는 Violentmonkey 저장소에만 남고, 소설 사이트나 GitHub로 가지 않아요.
+
+## 폴더
+
+| 위치 | 내용 |
+|---|---|
+| `novel-tr.user.js` | 설치되는 파일. `tools/build.py`가 만들어요. 직접 고치지 마세요 |
+| `src/` | 소스 조각. 파일 이름 순서대로 이어 붙이면 하나의 함수가 돼요 |
+| `tests/` | 진짜 브라우저에서 가짜 소설 사이트로 돌리는 시험 |
+| `tools/` | 빌드와 문법 검사 |
+| `settings.html` | 설정 페이지 자리. 실제 화면은 유저스크립트가 그려요 |
+
+### src 조각
+
+`00-start.js`가 함수를 열고 `99-end.js`가 닫아요. 조각 사이에서는 변수를 그대로 같이 써요.
+
+조각의 순서가 곧 실행 순서예요. 맨 위에서 만드는 `var` 값은 그 조각이 실행된 뒤에야 쓸 수 있어요. 그래서 설정 페이지는 앞쪽 값이 다 준비된 `60-boot.js`에서 그려요.
+
+| 파일 | 하는 일 |
+|---|---|
+| 00-start | 저장소(GM), 요청, 실행 모드 정하기 |
+| 10-page | 원본 페이지에서 본문, 제목, 이전 화와 다음 화 링크 찾기 |
+| 20-auth, 22-vertex | 서비스 계정 로그인, Vertex 요청(지역 분산, 재시도) |
+| 21-prompt | 용어집 세트, 인물 이름표, 번역 지시문 |
+| 30~32 | 번역 저장소(압축 저장, 목록) |
+| 40-translate | 나눠 번역하기, 막힘이나 거절 처리, 경고문 걷어내기 |
+| 50-work, 51-prefs | 작품 구분, 보기 설정 |
+| 60~64 | 읽기 화면 띄우기, 아이콘, 스타일, 뒤로 가기 |
+| 70~72 | 아래에서 올라오는 창(보기 설정, 링크 고르기, 문단 메뉴, 원문 보기, 용어집) |
+| 80-chapters | 화 불러오기와 표시, 다음 화 이어 붙이기 |
+| 81~85 | 서재, TXT 저장, 목차, 검색, 인용 카드 |
+| 86, 90, 91 | 스크롤, 버튼 동작, 탭과 길게 누르기 |
+| 92-launcher | 원본 페이지의 떠 있는 번역 버튼 |
+| 93-settings | 설정 페이지 화면 |
+
+## 고치고 올리기
+
+```sh
+# 1. src/에서 고치기
+python3 tools/build.py 2.3.1   # 버전을 올려 novel-tr.user.js 만들기
+tools/lint.sh                  # 문법 검사 (eslint@8 필요)
+tests/run.sh                   # 시험 전부 (tests/out/run에 결과)
+tests/run.sh out/a t_an t_md    # 이름에 든 것만
+```
+
+시험에는 node, playwright(chromium), python3가 필요해요. 번역 요청과 구글 로그인은 가짜 응답으로 막혀 있어서 키 없이 돌아가요.

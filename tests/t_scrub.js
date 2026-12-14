@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');const L=require('./lib.js');
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:800},hasTouch:true});const sent=[];
+await ctx.route(/oauth2\.googleapis\.com/,r=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({access_token:'t',expires_in:3600})}));
+await ctx.route(/googleapis\.com\/v1\/projects/,r=>{const j=JSON.parse(r.request().postData());const t=j.contents[0].parts[0].text;sent.push(t);let body;
+ if(/殺/.test(t)&&t.length>12) body=JSON.stringify({candidates:[{finishReason:'SAFETY'}]});
+ else body=JSON.stringify({candidates:[{content:{parts:[{text:t.split('\n').map(l=>/殺/.test(l)?'그가 칼을 들어 그 사람을 죽였고':'번역'+l.length).join('\n')}]},finishReason:'STOP'}]});
+ r.fulfill({status:200,contentType:/alt=sse/.test(r.request().url())?'text/event-stream':'application/json',headers:{'access-control-allow-origin':'*'},body:/alt=sse/.test(r.request().url())?'data: '+body+'\n\n':body});});
+const R=await ctx.newPage();await R.goto('http://localhost:8765/zh/blk.html');
+await R.evaluate(c=>{localStorage.clear();localStorage.setItem('__gm_cfg',JSON.stringify(c));localStorage.setItem('__gm_nvtrPrefs',JSON.stringify({auto:0,pre:0,v:2,theme:'green'}));
+ const k='http://localhost:8765/zh/blk.html';localStorage.setItem('__gm_c:'+k,JSON.stringify({title:'제9화',lines:['첫 문단.','죄송하지만 이 부분은 번역할 수 없습니다.','그는 웃었다 屠盡滿門。 그리고 떠났다.','(번역 생략)','넷째 문단.'],parts:[5]}));localStorage.setItem('__gm_cidx',JSON.stringify({[k]:{t:'제9화',ts:1}}));},L.cfg);
+await R.goto('http://localhost:8765/zh/blk.html#nvtr1');await R.evaluate(s=>eval(s),L.shim+L.US);await R.waitForTimeout(6000);
+const ps=await R.locator('p.tr').allTextContents();console.log('paras:',ps.join(' / '));
+console.log('stored line:',await R.evaluate(()=>{return 1}));
+await b.close();})();

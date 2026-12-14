@@ -1,0 +1,44 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx,sent}=await L.setup();
+const R=await ctx.newPage();R.on('pageerror',e=>console.log('ERR',e.message));await R.goto('http://localhost:8765/zh/c1.html#nvtr1');
+await R.evaluate(c=>{localStorage.clear();c.g='太后=태후\n走進屋=걸어들어가다\nEmpress=황후';localStorage.setItem('__gm_cfg',JSON.stringify(c));localStorage.setItem('__gm_nvtrPrefs',JSON.stringify({auto:0,pre:0,v:2,theme:'green'}));},L.cfg);
+await R.evaluate(s=>eval(s),L.shim+L.US);await R.waitForTimeout(3500);
+const g0=sent[0].sys.split('용어집을 반드시 따른다:\n')[1]||'';
+console.log('1 migrated filter:',JSON.stringify(g0.split('\n\n')[0]));
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.bot [data-act=aa]').tap();await R.waitForTimeout(500);
+await R.locator('[data-act=gloss]').tap();await R.waitForTimeout(300);
+console.log('2 sets:',(await R.locator('.gsname').allTextContents()).join('|'));
+await R.locator('[data-act=gsNew]').tap();await R.waitForTimeout(200);
+await R.locator('.gsn').fill('궁중 칭호');await R.locator('.gst').fill('太皇太后=태황태후\n太后=태후\n太妃=태비\n看見=보다');await R.locator('[data-act=gsSave]').tap();await R.waitForTimeout(200);
+console.log('3 sets:',(await R.locator('.gsname').allTextContents()).join('|'));
+await R.locator('[data-act=gsTog]').first().tap();await R.waitForTimeout(200);
+let C=await R.evaluate(()=>JSON.parse(localStorage.getItem('__gm_cfg')));console.log('4 cfg.gs:',JSON.stringify(C.gs),'g:',C.g);
+await R.screenshot({path:'./out/gset1.png'});
+await R.locator('[data-act=close]').first().tap();await R.waitForTimeout(400);
+// retranslate paragraph -> sys should include only on-set matching terms
+const p=R.locator('p.tr').nth(1);let bb=await p.boundingBox();await R.mouse.move(bb.x+40,bb.y+8);await R.mouse.down();await R.waitForTimeout(800);await R.mouse.up();await R.waitForTimeout(400);
+const n0=sent.length;await R.locator('[data-act=paraRetr]').tap();await R.waitForTimeout(2500);
+const g1=(sent.slice(n0)[0]||{sys:''}).sys.split('용어집을 반드시 따른다:\n')[1]||'';console.log('5 retr gloss:',JSON.stringify(g1.split('\n\n')[0]));
+// add term via src sheet into set chips
+bb=await p.boundingBox();await R.mouse.move(bb.x+40,bb.y+8);await R.mouse.down();await R.waitForTimeout(800);await R.mouse.up();await R.waitForTimeout(400);
+await R.locator('[data-act=srcOpen]').tap();await R.waitForTimeout(1000);
+console.log('6 chips:',(await R.locator('[data-act=glSet]').allTextContents()).join('|'),'on:',await R.locator('[data-act=glSet].on').textContent());
+await R.locator('[data-act=srcTok][data-i="0"]').tap();await R.waitForTimeout(100);
+await R.locator('[data-act=glSet][data-v="-1"]').tap();await R.locator('.glnew').fill('인물');await R.locator('.glko').fill('그녀');
+await R.screenshot({path:'./out/gset2.png'});
+await R.locator('[data-act=glAdd]').tap();await R.waitForTimeout(200);console.log('7 hint:',await R.locator('.pn .hint').textContent());
+await R.locator('[data-act=srcRetr]').tap();await R.waitForTimeout(2500);
+C=await R.evaluate(()=>JSON.parse(localStorage.getItem('__gm_cfg')));console.log('8 cfg.gs:',JSON.stringify(C.gs.map(s=>[s.n,s.on,s.t])));
+console.log('9 last sys gloss:',JSON.stringify((sent[sent.length-1].sys.split('용어집을 반드시 따른다:\n')[1]||'').split('\n\n')[0]));
+// settings page
+await ctx.route('https://00hailey00.github.io/**',r=>r.fulfill({status:200,contentType:'text/html',body:'<!doctype html><meta name=viewport content="width=device-width"><div id=app></div>'}));
+const S=await ctx.newPage();S.on('pageerror',e=>console.log('ERR S',e.message));await S.goto('https://00hailey00.github.io/novel-tr/settings.html');
+await S.evaluate(c=>{localStorage.setItem('__gm_cfg',JSON.stringify(c));},C);await S.evaluate(s=>eval(s),L.shim+L.US);await S.waitForTimeout(500);
+console.log('10 settings blocks:',await S.locator('.gs').count(),(await S.locator('.gn').evaluateAll(a=>a.map(x=>x.value))).join('|'));
+await S.locator('.gs').nth(0).locator('.go').check();await S.locator('#gadd').click();await S.locator('.gn').last().fill('English');await S.locator('.gt').last().fill('Grand Empress Dowager=태황태후\nEmpress Dowager=태후');
+await S.locator('.gx').nth(1).click();await S.locator('.gx').nth(1).click();
+await S.screenshot({path:'./out/gset3.png',fullPage:true});
+await S.locator('#save').click();await S.waitForTimeout(200);console.log('11 msg:',await S.locator('#msg').textContent());
+const C2=await S.evaluate(()=>JSON.parse(localStorage.getItem('__gm_cfg')));console.log('12 saved:',JSON.stringify(C2.gs.map(s=>[s.n,s.on,s.t])),'sa kept:',!!C2.sa,'rep:',C2.rep);
+await S.locator('#del').click();console.log('13 del works:',await S.evaluate(()=>localStorage.getItem('__gm_cfg')));
+await b.close();})();

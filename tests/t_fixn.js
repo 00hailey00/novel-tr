@@ -1,0 +1,14 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx,sent}=await L.setup({mock:(l,i)=>l.startsWith('[제목]')?'[제목] 제1화 번역 제목':'캉위이가 말했다 '+i});
+let fixReq=null;
+await ctx.route(/googleapis\.com\/v1\/projects/,r=>{const j=JSON.parse(r.request().postData());const sys=(j.systemInstruction&&j.systemInstruction.parts[0].text)||'';
+ if(!/교정가/.test(sys))return r.fallback();fixReq={sys,t:j.contents[0].parts[0].text};
+ const body=JSON.stringify({candidates:[{content:{parts:[{text:'{"names":[{"zh":"Kang Yu Yi","ko":"강우의","wrong":["캉위이"]}]}'}]},finishReason:'STOP'}]});
+ r.fulfill({status:200,contentType:/alt=sse/.test(r.request().url())?'text/event-stream':'application/json',headers:{'access-control-allow-origin':'*'},body:/alt=sse/.test(r.request().url())?'data: '+body+'\n\n':body});});
+const R=await L.open(ctx,'http://localhost:8765/en/chapter-1.html#nvtr1');await R.waitForTimeout(4000);
+console.log('before:',await R.locator('p.tr').nth(1).textContent());
+await R.locator('[data-act=fixNames]').first().scrollIntoViewIfNeeded();await R.locator('[data-act=fixNames]').first().tap();await R.waitForTimeout(2500);
+console.log('rule ok:',/한국 한자음/.test(fixReq.sys),'| src sent:',fixReq.t.split('\n')[1].slice(0,40));
+console.log('after:',await R.locator('p.tr').nth(1).textContent(),'| toast:',await R.locator('.toast').textContent());
+console.log('names saved:',JSON.stringify(Object.values(await R.evaluate(()=>JSON.parse(localStorage.getItem('__gm_lib')||'{}'))).map(w=>w.names)));
+await b.close();})();

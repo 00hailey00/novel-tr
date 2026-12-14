@@ -1,0 +1,249 @@
+  var SEL = ['#content', '#chaptercontent', '#chapterContent', '#booktxt', '#nr1', '#htmlContent',
+    '#txt', '#TextContent', '.read-content', '.readcontent', '.txtnav', '.content', 'article'];
+  var NEXT = /下一?[章页頁节節话話篇张張回]|[后後]一[章页頁节節]|^\s*next|next\s*(page|chapter|part|episode)|다음\s*[화장페]|^\s*[›»→>]+\s*$|(next|continue)\s*[›»→>]+\s*$/i;
+  var PREV = /上一?[章页頁节節话話篇张張回]|前一[章页頁节節]|^\s*prev|previous|이전\s*[화장페]|^\s*[‹«←<]+\s*(prev|back)?\s*$/i;
+  var NV = { next: /(?:next_?page|nextpage|next_?url|nexturl|next_?chapter|next_?link|nextlink)\s*[:=]\s*['"]([^'"]+)['"]/i,
+    prev: /(?:pre(?:v|vious)?_?page|prevpage|prepage|prev?_?url|preurl|prev?_?chapter|prev?_?link)\s*[:=]\s*['"]([^'"]+)['"]/i };
+  var LK = 'nvtrLinks';
+  function learned() { return gget(LK, {}) || {}; }
+  function hostOf(u) { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return location.host.replace(/^www\./, ''); } }
+  function learn(kind, t, u) { var L = learned(); L[hostOf(u || location.href) + ':' + kind] = t; gset(LK, L); }
+
+  function own(el) {
+    var s = 0;
+    for (var i = 0; i < el.childNodes.length; i++) {
+      var n = el.childNodes[i];
+      if (n.nodeType === 3) s += n.textContent.trim().length;
+      else if (n.nodeType === 1 && /^(P|SPAN|FONT|BR)$/.test(n.tagName)) s += n.textContent.trim().length;
+    }
+    return s;
+  }
+  // 사이트 광고·회원 안내 문구 (본문으로 착각하지 않게)
+  var AD = /\$\s*\d+(\.\d+)?\s*USD|\bVIP\b|Apple\s*Pay|Google\s*Pay|WebATM|ATM\s*[轉转]帳|[月季年]卡\s*\$|信用卡|免[費费][註注][冊册]|立即登[入录錄]|登[入录錄]\s*\/|登[入录錄]後|[註注][冊册]後|章[節节][報报][錯错]|[書书][頁页]\s*\/\s*目[錄录]|[廣广]告[總总立全]|[廣广]告[清跳]|全站[廣广]告|一杯珍奶|雲端[書书]架|[書书]架同步|[評评][論论]互[動动]|付款功能|oop\.tw/i;
+  var ADEN = /(read|find|enjoy)\s+(the\s+)?(latest|newest|original|more|full)\s+(chapters?|novels?|version)|novel\s*bin|freewebnovel|lightnovel(pub|world)|webnovel\.com|wuxiaworld|royalroad\.com|stolen\s+(from|content)|(support|thank)\s+(the\s+)?(author|translator)|patreon|ko-?fi\.com|discord\.gg|please\s+(report|bookmark|vote|rate|comment)|tip:\s*you\s+can\s+use|arrow\s+keys|(updated|uploaded|translated)\s+(by|from|at)\s+\S+\.(com|net|org)|if\s+you\s+find\s+any\s+errors|advertisement|sponsored\s+content/i;
+  // 영어 사이트가 문단 중간에 끼워 넣는 도용 방지·홍보 문장 (예: "If you're not reading this on Foxaholic, it was stolen.")만 문장 단위로 뺌
+  var ADENS = /\b(foxaholic|novelupdates|wuxiaworld|webnovel|royalroad|scribblehub|lightnovel\w*|novel\s*bin|fanmtl|wattpad)\b|\b[a-z0-9-]+\.(com|net|org|io)\b|\b(stolen|steal(ing)?|pirat(ed|ing))\b|not\s+reading\s+(this\s+)?(on|at|from)|read\s+(this|it|the\s+\w+)\s+(on|at)\s+\w|(original|official)\s+(site|source|translation|website)|support\s+(us|me|the\s+translators?)|\bdiscord\b|patreon|ko-?fi|\b(translator|editor|proofreader|TL|ED|PR)\s*:|\bTL\s*note/i;
+  function enAdCut(l) {
+    if (!l || latLen(l) < hanOnly(l) * 3 || !ADENS.test(l)) return l;
+    return l.split(/(?<=[.!?…]["'’”)]*)\s+/).filter(function (x) { return !ADENS.test(x); }).join(' ').trim();
+  }
+  function adLine(l) { return l.length < 160 && (AD.test(l) || ADEN.test(l)); }
+  var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|NAV|HEADER|FOOTER|ASIDE|BUTTON|SELECT|OPTION|A|H1|H2|H3)$/;
+  // 글 양 재기: 한자 한 글자 ≈ 영문자 3.5개로 쳐서 중국어·영어 소설을 같은 기준으로 봄
+  function hanOnly(t) { var m = String(t || '').match(/[㐀-鿿]/g); return m ? m.length : 0; }
+  function latLen(t) { var m = String(t || '').match(/[A-Za-z]/g); return m ? m.length : 0; }
+  function hanLen(t) { return hanOnly(t) + Math.floor(latLen(t) / 3.5); }
+  // 원문 언어: 한자가 조금이라도 많으면 중국어, 영문이 대부분이면 영어
+  function langOf(t) { var h = hanOnly(t), l = latLen(t); return h * 6 < l && l > 60 ? 'en' : 'zh'; }
+  // 본문 찾기: ① 흔한 본문 id/class ② 글자(한자) 수 점수 — 글이 직접 담긴 요소에 전부, 그 위 단계에 절반·4분의 1을 더해 가장 높은 곳
+  function findBody(doc) {
+    var selHit = null;
+    for (var i = 0; i < SEL.length; i++) {
+      var e = doc.querySelector(SEL[i]);
+      if (e && hanLen(e.textContent) > 150 && own(e) > 100) return e;
+      if (e && !selHit && hanLen(e.textContent) >= 4 && !adLine(e.textContent.replace(/\s+/g, ' ').trim().slice(0, 150))) selHit = e;
+    }
+    if (!doc.body) return null;
+    var score = new Map(), tw = doc.createTreeWalker(doc.body, 4 /* SHOW_TEXT */), n, cnt = 0;
+    while ((n = tw.nextNode()) && cnt++ < 60000) {
+      var len = hanLen(n.nodeValue); if (len < 4 || adLine(n.nodeValue.trim())) continue;
+      var p = n.parentElement, bad = false;
+      for (var q = p; q && q !== doc.body; q = q.parentElement) if (SKIP.test(q.tagName)) { bad = true; break; }
+      if (bad || !p) continue;
+      if (/^(P|SPAN|FONT|B|I|EM|STRONG|BR)$/.test(p.tagName) && p.parentElement && p.parentElement !== doc.body) p = p.parentElement; // 문단 하나 대신 문단을 모은 상자에 점수
+      for (var k = 0, w = 1; p && p !== doc.documentElement && k < 3; k++, w /= 2, p = p.parentElement) score.set(p, (score.get(p) || 0) + len * w);
+    }
+    var best = null, bs = 0;
+    score.forEach(function (v, k) { if (v > bs) { bs = v; best = k; } });
+    if (selHit && (!best || bs < 300 || selHit.contains(best) || best.contains(selHit))) return selHit; // 짧은 화: 흔한 본문 상자 우선
+    if (best && bs > 80) return best;
+    var b = 0, all = doc.body.querySelectorAll('div,article,section,td,dd');
+    for (var j = 0; j < all.length; j++) { var v = own(all[j]); if (v > b) { b = v; best = all[j]; } }
+    return best;
+  }
+  // 화면에 보이는 순서와 HTML 순서가 다른 사이트(문단을 섞어 두고 CSS로 제자리에 보이게 하는 복사 방지) 대비:
+  // 실제로 그려진 위치(위→아래) 순서를 data-nvo로 적어 두면 lines()가 그 순서로 읽음
+  function visualOrder(el) {
+    try {
+      if (!el || !el.ownerDocument || !el.ownerDocument.defaultView) return;
+      var kids = [].slice.call(el.children).filter(function (k) { return hanLen(k.textContent) > 0; });
+      if (kids.length < 4) return;
+      var rs = kids.map(function (k) { var r = k.getBoundingClientRect(); return { k: k, t: r.top, l: r.left, h: r.height }; });
+      if (!rs.some(function (r) { return r.h > 0; })) return; // 화면에 안 그려짐(배치 정보 없음)
+      var inv = 0; for (var i = 1; i < rs.length; i++) if (rs[i].h > 0 && rs[i - 1].h > 0 && rs[i].t < rs[i - 1].t - 2) inv++;
+      if (inv < Math.max(2, rs.length * 0.2)) return; // 거의 순서대로면 그대로
+      rs.slice().sort(function (a, b) { return a.t - b.t || a.l - b.l; }).forEach(function (r, n) { r.k.setAttribute('data-nvo', n); });
+    } catch (e) { }
+  }
+  function lines(el) {
+    visualOrder(el);
+    // 실제 화면에서 숨겨진 요소는 빼고 복사 (사이트가 끼워 넣은 가짜 글자 방지)
+    var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [];
+    if (win && win.getComputedStyle) {
+      [].forEach.call(el.querySelectorAll('*'), function (x) {
+        try { var cs = win.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.fontSize) === 0) hid.push(x); } catch (e) { }
+      });
+    }
+    hid.forEach(function (x) { x.setAttribute('data-nvhid', '1'); });
+    var c = el.cloneNode(true);
+    hid.forEach(function (x) { x.removeAttribute('data-nvhid'); });
+    c.querySelectorAll('[data-nvhid],[hidden],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="font-size:0"]').forEach(function (x) { x.remove(); });
+    var ord = [].filter.call(c.children, function (k) { return k.hasAttribute('data-nvo'); });
+    if (ord.length > 3) ord.sort(function (a, b) { return a.getAttribute('data-nvo') - b.getAttribute('data-nvo'); }).forEach(function (k) { c.appendChild(k); });
+    c.querySelectorAll('script,style,a,button,ins,iframe,noscript,h1').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
+    c.querySelectorAll('p,div').forEach(function (x) { x.append('\n'); });
+    return c.textContent.split(/\n+/).map(function (s) {
+      return enAdCut(s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/^[\s　 ]+|[\s　 ]+$/g, ''));
+    }).filter(function (s) { return /[^\s\p{P}\p{S}]/u.test(s) && !adLine(s); });
+  }
+  // 사이트가 제목을 늦게 채우는 동안 보이는 '불러오는 중' 문구 (제목으로 쓰면 안 됨)
+  var LOADT = /^[\s(（\[]*(載入中|载入中|加載中|加载中|讀取中|读取中|正在加載|正在加载|loading|로딩\s*중|불러오는\s*중|읽어\s*오는\s*중)[\s.…。．·!！)）\]]*$/i;
+  function titleOf(doc) {
+    var h = doc.querySelector('h1') || doc.querySelector('.bookname h1, .title, h2');
+    var t = (h ? h.textContent : doc.title).replace(/\s+/g, ' ').trim();
+    if (LOADT.test(t)) { // h1이 아직 '載入中…'이면 페이지 제목(<title>)에서
+      var dt = (doc.title || '').split(/\s[-_|｜–—]\s|_|｜/)[0].replace(/\s+/g, ' ').trim();
+      t = dt && !LOADT.test(dt) ? dt : '';
+    }
+    // 화 제목이 번호뿐이면(예: "027") 페이지 제목(<title>)에 소제목이 더 있는지 확인
+    var bare = t.replace(/[(（]\s*\d+\s*\/\s*\d+\s*[)）]/, '').trim();
+    if (/^(第\s*)?[\d零〇一二三四五六七八九十百千]{1,6}\s*[章回节節话話]?$/.test(bare) && doc.title) {
+      var seg = doc.title.split(/\s[-_|｜–—]\s|_|｜/)[0].replace(/\s+/g, ' ').trim();
+      if (seg.indexOf(bare) === 0 && seg.length > bare.length + 1 && seg.length < 60) t = t.replace(bare, seg);
+    }
+    return t;
+  }
+  // 소제목을 h1이 아니라 본문 첫 줄에 적는 사이트(oop.tw 등): 제목이 번호뿐이고 첫 줄이 짧고 문장부호로 안 끝나면 소제목으로 올림
+  // 그런 사이트로 한 번 확인되면(subHost) '…건가?', '들을게요…'처럼 끝나는 짧은 첫 줄도 소제목으로 받아들임
+  function subLine(s, loose) {
+    s = String(s || '').trim();
+    if (s.length < (/[一-鿿]/.test(s) ? 2 : 4) || /https?:|www\./i.test(s)) return false;
+    // 확인된 사이트: 첫 줄이 짧으면 '……'·'?'·따옴표로 끝나도 소제목 (마침표·쉼표로 끝나는 건 문장으로 봄)
+    if (loose) return s.length <= 32 && !/[。.，,、:：]$/.test(s.replace(/[”」』"'’)）]+$/, ''));
+    return s.length <= 40 && !/^[“「『"'‘(（\[【〔—\-]/.test(s) && !/[。.！!？?…”」』"'’~～)）\]】〕:：，,、]$/.test(s);
+  }
+  function subHost(u, set) {
+    var H = gget('subHost', {}) || {}, h = hostOf(u);
+    if (set && !H[h]) { H[h] = 1; gset('subHost', H); }
+    return !!H[h];
+  }
+  function liftSub(t, L, loose) {
+    if (stripNum(t) || !L || L.length < 3) return { t: t, L: L };
+    var i = 0;
+    if (!stripNum(L[0]) || L[0].replace(/\s+/g, '') === String(t).replace(/\s+/g, '')) i = 1; // 본문 첫 줄이 '第3章'처럼 제목 되풀이면 건너뜀
+    if (L.length - i < 3 || !subLine(L[i], loose)) return { t: t, L: L };
+    return { t: (t + ' ' + L[i]).trim(), L: L.slice(i + 1), lifted: 1 };
+  }
+  // 엄격하게 먼저 보고, 그 사이트가 '첫 줄 소제목' 사이트로 확인됐으면 느슨하게 한 번 더
+  function liftFor(u, t, L) {
+    var r = liftSub(t, L);
+    if (r.lifted) { subHost(u, 1); return r; }
+    return subHost(u) ? liftSub(t, L, 1) : r;
+  }
+  // 이미 번역해 둔 화: 번역본 첫 줄이 소제목이면 제목으로 옮김
+  function liftCached(u, v) {
+    v = v || cacheGet(u);
+    if (!v || !v.lines || stripNum(v.title || '')) return v;
+    var r = liftFor(u, v.title || '', v.lines);
+    if (!r.lifted) return v;
+    var cut = v.lines.length - r.L.length;
+    v.title = r.t; v.lines = r.L;
+    if (v.parts && v.parts.length) v.parts[0] = Math.max(0, v.parts[0] - cut);
+    cachePut(u, v, (cIndex()[ckey(u)] || {}).w);
+    return v;
+  }
+  function linkCands(doc, base) {
+    var out = [], seen = {};
+    [].forEach.call(doc.querySelectorAll('a,[onclick]'), function (a) {
+      var u = null, h = a.getAttribute('href'), oc = a.getAttribute('onclick') || '';
+      if (h && !/^\s*(javascript:|#|mailto:|tel:)/i.test(h)) u = h;
+      else {
+        var m = (oc + ' ' + (h || '')).match(/(?:location(?:\.href)?|window\.open|\.href)\s*(?:=|\()\s*['"]([^'"]+)['"]/);
+        if (m) u = m[1];
+      }
+      if (!u) return;
+      try { u = new URL(u, base).href; } catch (e) { return; }
+      if (u.split('#')[0] === base.split('#')[0] || !/^https?:/.test(u)) return;
+      var t = (a.textContent + ' ' + (a.title || '') + ' ' + (a.getAttribute('aria-label') || '') + ' ' +
+        [].map.call(a.querySelectorAll('img[alt]'), function (i) { return i.alt; }).join(' ')).replace(/\s+/g, ' ').trim();
+      if (seen[u + '|' + t]) return; seen[u + '|' + t] = 1;
+      out.push({ t: t, u: u });
+    });
+    return out;
+  }
+  function findLink(doc, base, kind, cands) {
+    var i, L = learned()[hostOf(base) + ':' + kind];
+    if (L) for (i = 0; i < cands.length; i++) if (cands[i].t === L) return cands[i].u;
+    var r = doc.querySelector(kind === 'next' ? 'link[rel~=next][href],a[rel~=next][href]' : 'link[rel~=prev][href],a[rel~=prev][href]');
+    if (r) { try { return new URL(r.getAttribute('href'), base).href; } catch (e) { } }
+    var RX = kind === 'next' ? NEXT : PREV;
+    for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 40 && RX.test(cands[i].t)) return cands[i].u;
+    // 글자 없이 화살표 아이콘만 있는 버튼: class·id·title 이름으로 (워드프레스 소설 테마 .nav-next / .next_page 등)
+    var SEL = kind === 'next' ? '.nav-next a[href],a.next_page[href],a.next-chap[href],a.nextchap[href],a.next-chapter[href],a#next[href],a#next_chap[href],a[title*="Next" i][href],a[aria-label*="next" i][href],a[class*="next" i][href],[class*="next" i]>a[href]'
+      : '.nav-previous a[href],a.prev_page[href],a.prev-chap[href],a.prevchap[href],a.prev-chapter[href],a#prev[href],a#prev_chap[href],a[title*="Prev" i][href],a[aria-label*="prev" i][href],a[class*="prev" i][href],[class*="prev" i]>a[href]';
+    try {
+      var bs = String(base).replace(/[?#].*$/, '');
+      var hit = [].filter.call(doc.querySelectorAll(SEL), function (a) { var h = a.getAttribute('href') || ''; if (/^\s*(javascript|#)/i.test(h)) return false; var u = new URL(h, base).href; return /^https?:/.test(u) && u.replace(/[?#].*$/, '') !== bs; })[0];
+      if (hit) return new URL(hit.getAttribute('href'), base).href;
+    } catch (e) { }
+    // 화 고르기 선택 상자: 지금 화의 앞뒤 칸
+    try {
+      var os = [].filter.call(doc.querySelectorAll('select option'), function (o) { return /^(https?:)?\/\/|^\//.test(o.getAttribute('data-redirect') || o.getAttribute('value') || ''); });
+      if (os.length >= 2) {
+        var uu = os.map(function (o) { return new URL(o.getAttribute('data-redirect') || o.getAttribute('value'), base).href; });
+        var bn = String(base).replace(/[?#].*$/, '').replace(/\/$/, ''), ci = -1;
+        uu.forEach(function (u, k) { if (ci < 0 && (u.replace(/[?#].*$/, '').replace(/\/$/, '') === bn || os[k].selected)) ci = k; });
+        if (ci >= 0) {
+          var n0 = chNum(os[ci].textContent), n1 = chNum(os[ci + 1 < os.length ? ci + 1 : ci - 1].textContent);
+          var desc = n0 != null && n1 != null ? (ci + 1 < os.length ? n1 < n0 : n1 > n0) : false; // 최신 화가 위에 오는 상자
+          var nk = (kind === 'next') !== desc ? ci + 1 : ci - 1;
+          if (nk >= 0 && nk < uu.length) return uu[nk];
+        }
+      }
+    } catch (e) { }
+    var src = [].map.call(doc.querySelectorAll('script'), function (x) { return x.textContent; }).join('\n');
+    var m = src.match(NV[kind]);
+    if (m) { try { return new URL(m[1], base).href; } catch (e) { } }
+    return null;
+  }
+  function chapterOf(doc, url) {
+    var body = findBody(doc);
+    if (!body) throw new Error('본문을 찾지 못했어요');
+    var cands = linkCands(doc, url);
+    // 한 화가 여러 쪽으로 나뉜 사이트: "(2 / 2)" 같은 쪽 표시
+    var part = null, PR = /^[(（\[]?\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*[)）\]]?$/;
+    [].some.call(doc.querySelectorAll('h1,h2,h3,div,span,p,small,em'), function (x) {
+      if (x.children.length > 1) return false;
+      var m = x.textContent.trim().match(PR) || (/^H[123]$/.test(x.tagName) && x.textContent.match(/[(（]\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*[)）]\s*$/));
+      if (m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] > 1) { part = [+m[1], +m[2]]; return true; } return false;
+    });
+    var ls = liftFor(url, titleOf(doc).replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, ''), lines(body));
+    return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
+      next: findLink(doc, url, 'next', cands), prev: findLink(doc, url, 'prev', cands) };
+  }
+  // 같은 사이트 주소는 브라우저가 직접 요청(쿠키·보안 헤더가 그대로 붙어 403으로 막히는 일이 적고 빠름), 실패하면 확장 요청으로
+  async function sameFetch(u) {
+    var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { ac && ac.abort(); }, 20000);
+    try {
+      var r = await fetch(u, { credentials: 'include', redirect: 'follow', signal: ac && ac.signal });
+      return { status: r.status, response: await r.arrayBuffer(), responseHeaders: 'content-type: ' + (r.headers.get('content-type') || '') };
+    } finally { clearTimeout(tm); }
+  }
+  async function getDoc(u) {
+    var r = null, same = false;
+    try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) r = null; } catch (e) { r = null; } }
+    if (!r) r = await gxhr({ method: 'GET', url: u, responseType: 'arraybuffer', timeout: 30000, headers: { Referer: location.href } });
+    if (r.status < 200 || r.status >= 300) throw new Error('페이지 불러오기 실패 ' + r.status);
+    var buf = r.response;
+    var m = (r.responseHeaders || '').match(/content-type:[^\n]*charset=([\w-]+)/i), cs = m && m[1];
+    if (!cs) {
+      var head = new TextDecoder('windows-1252').decode(buf.slice(0, 4096));
+      var mm = head.match(/charset=["']?([\w-]+)/i); cs = mm && mm[1];
+    }
+    var html;
+    try { html = new TextDecoder(cs || 'utf-8').decode(buf); } catch (e) { html = new TextDecoder().decode(buf); }
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
+

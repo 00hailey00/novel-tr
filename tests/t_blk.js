@@ -1,0 +1,15 @@
+const {chromium}=require('playwright');const fs=require('fs');const L=require('./lib.js');
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:800},hasTouch:true});
+const sent=[];
+await ctx.route(/oauth2\.googleapis\.com/,r=>r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({access_token:'t',expires_in:3600})}));
+await ctx.route(/googleapis\.com\/v1\/projects/,r=>{const j=JSON.parse(r.request().postData());const t=j.contents[0].parts[0].text;sent.push(t);
+ let body;
+ if(/殺/.test(t)&&t.replace(/^\[제목\][^\n]*\n?/,'').length>12) body=JSON.stringify({candidates:[{finishReason:'SAFETY'}]});
+ else body=JSON.stringify({candidates:[{content:{parts:[{text:t.split('\n').map(l=>l.startsWith('[제목]')?'[제목] 제9화':(/殺/.test(l)?'그가 칼을 들어 그 사람을 죽였고':'번역'+l.length)).join('\n')}]},finishReason:'STOP'}]});
+ if(/alt=sse/.test(r.request().url()))r.fulfill({status:200,contentType:'text/event-stream',headers:{'access-control-allow-origin':'*'},body:'data: '+body+'\n\n'});else r.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body});});
+const R=await L.open(ctx,'http://localhost:8765/zh/blk.html#nvtr1');await R.waitForTimeout(9000);
+const ps=await R.locator('p.tr').allTextContents();
+console.log('paras:',ps.length,'| blocked label:',ps.some(x=>/차단/.test(x)));
+console.log('the hard one:',ps.find(x=>/죽였/.test(x)));
+console.log('requests:',sent.length,'| smallest pieces:',sent.filter(t=>t.length<20).join(' / '));
+await b.close();})();

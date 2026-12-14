@@ -1,0 +1,21 @@
+// ==UserScript==
+// @name         소설 번역 뷰어
+// @namespace    https://github.com/00hailey00/novel-tr
+// @version      2.3.0
+// @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
+// @match        *://*/*
+// @match        https://00hailey00.github.io/novel-tr/settings.html*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_xmlhttpRequest
+// @grant        GM_registerMenuCommand
+// @connect      oauth2.googleapis.com
+// @connect      googleapis.com
+// @connect      *
+// @inject-into  content
+// @run-at       document-end
+// @noframes
+// @downloadURL  https://raw.githubusercontent.com/00hailey00/novel-tr/main/novel-tr.user.js
+// @updateURL    https://raw.githubusercontent.com/00hailey00/novel-tr/main/novel-tr.user.js
+// ==/UserScript==

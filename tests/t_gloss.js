@@ -1,0 +1,13 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx,sent}=await L.setup();const R=await L.open(ctx,'http://localhost:8765/zh/c1.html#nvtr1');await R.waitForTimeout(3500);
+const p=R.locator('p.tr').nth(1);const bb=await p.boundingBox();await R.mouse.move(bb.x+40,bb.y+8);await R.mouse.down();await R.waitForTimeout(800);await R.mouse.up();await R.waitForTimeout(500);
+await R.locator('[data-act=srcOpen]').tap();await R.waitForTimeout(1200);
+console.log('src:',(await R.locator('.srcbox').textContent()).slice(0,30));
+await R.locator('[data-act=srcTok][data-i="1"]').tap();await R.locator('[data-act=srcTok][data-i="3"]').tap();await R.waitForTimeout(200);
+console.log('picked:',await R.locator('.glsrc').inputValue(),'| sel count:',await R.locator('.srcbox .sel').count());
+await R.screenshot({path:'./out/gloss.png'});
+await R.locator('.glko').fill('들어가다');await R.locator('[data-act=glAdd]').tap();await R.waitForTimeout(300);
+console.log('cfg.g:',await R.evaluate(()=>JSON.parse(localStorage.getItem('__gm_cfg')).g));
+const n0=sent.length;await R.locator('[data-act=srcRetr]').tap();await R.waitForTimeout(3000);
+console.log('retr sys has gloss:',sent.slice(n0).some(x=>/走進屋=들어가다/.test(x.sys)),'| toast:',await R.locator('.toast').textContent());
+await b.close();})();

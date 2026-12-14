@@ -1,0 +1,11 @@
+const L=require('./lib.js');
+(async()=>{const {b,ctx}=await L.setup();const R=await L.open(ctx,'http://localhost:8765/zz/c1.html#nvtr1');await R.waitForTimeout(3500);
+await R.evaluate(()=>{const I=JSON.parse(localStorage.getItem('__gm_cidx'));const w=Object.values(I)[0].w;
+ const put=(k,t)=>{localStorage.setItem('__gm_c:'+k,JSON.stringify({title:t,lines:['본문입니다 하나.','둘.','셋.','넷.']}));I[k]={t,ts:5,w};};
+ put('http://localhost:8765/zz/intro.html','작품 소개 페이지');put('http://localhost:8765/zz/c9.html','제9화 새 화');
+ localStorage.setItem('__gm_cidx',JSON.stringify(I));localStorage.setItem('__gm_cidxv','"e'+Date.now()+'"');});
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.bot [data-act=toc]').tap();await R.waitForTimeout(2500);
+console.log('toc:',(await R.locator('.row .rt').allTextContents()).join(' | '),'| del buttons:',await R.locator('.xdel').count());
+await R.locator('.xdel').first().tap();await R.waitForTimeout(200);await R.locator('.xdel').first().tap();await R.waitForTimeout(1500);
+console.log('after del:',(await R.locator('.row .rt').allTextContents()).join(' | '));
+await b.close();})();

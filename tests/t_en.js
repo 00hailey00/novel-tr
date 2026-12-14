@@ -1,0 +1,20 @@
+const {setup,open}=require('./lib.js');
+(async()=>{const {b,ctx,sent}=await setup();
+const R=await open(ctx,'http://localhost:8765/en/chapter-1.html#nvtr1');await R.waitForTimeout(4000);
+console.log('requests:',sent.length,'| prompt EN:',/영어 웹소설/.test(sent[0].sys),'| chunk chars:',sent.map(x=>x.t.length).join(','));
+console.log('ad line sent:',sent.some(x=>/novelbin/.test(x.t)),'| first line:',sent[0].t.split('\n')[0]);
+console.log('heading:',await R.locator('.cht').first().textContent(),'| paras:',await R.locator('p.tr').count(),'| err:',await R.locator('.er').count());
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.bot [data-act=toc]').tap();await R.waitForTimeout(2000);
+console.log('toc:',(await R.locator('.row .rt').allTextContents()).join(' | '));
+await R.locator('[data-act=pgClose]').tap().catch(()=>{});await R.waitForTimeout(400);
+await R.touchscreen.tap(195,400);await R.waitForTimeout(300);await R.locator('.bot [data-act=next]').tap().catch(e=>console.log('no next btn'));await R.waitForTimeout(3500);
+console.log('headings after next:',(await R.locator('.cht').allTextContents()).join(' | '));
+// launcher detection
+const P=await ctx.newPage();await P.goto('http://localhost:8765/en/chapter-2.html');await P.evaluate(s=>eval(s),require('./lib.js').shim+require('./lib.js').US);await P.waitForTimeout(2500);
+const btn=async pg=>pg.evaluate(()=>!![...document.querySelectorAll('div')].find(e=>e.style.zIndex==='2147483646'));
+console.log('launcher on EN chapter:',await btn(P));
+const A=await ctx.newPage();await A.goto('http://localhost:8765/en/article.html');await A.evaluate(s=>eval(s),require('./lib.js').shim+require('./lib.js').US);await A.waitForTimeout(3500);
+console.log('launcher on EN article:',await btn(A));
+const Z=await ctx.newPage();await Z.goto('http://localhost:8765/zh/c1.html');await Z.evaluate(s=>eval(s),require('./lib.js').shim+require('./lib.js').US);await Z.waitForTimeout(2500);
+console.log('launcher on ZH chapter:',await btn(Z));
+await b.close();})();
