@@ -152,7 +152,7 @@
   function setTitle(item, t) {
     item.title = t; var tp = titleParts(applyRep(t));
     if (item.cont) { // 같은 화의 다음 쪽: 큰 제목 대신 '이어서' 표시
-      item.chl.textContent = (tp.label || tp.name) + ' 이어서' + (item.ch.part ? ' (' + item.ch.part[0] + '/' + item.ch.part[1] + '쪽)' : '');
+      item.chl.textContent = (tp.label || tp.name) + ' 이어서' + (item.ch.part ? ' (' + item.ch.part[0] + (item.ch.part.open ? '' : '/' + item.ch.part[1]) + '쪽)' : '');
       item.chl.style.display = ''; item.cht.textContent = tp.name; item.cht.style.display = 'none'; return;
     }
     item.chl.textContent = tp.label; item.chl.style.display = tp.label ? '' : 'none'; item.cht.textContent = tp.name;

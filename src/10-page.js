@@ -218,9 +218,30 @@
       var m = x.textContent.trim().match(PR) || (/^H[123]$/.test(x.tagName) && x.textContent.match(/[(（]\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*[)）]\s*$/));
       if (m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] > 1) { part = [+m[1], +m[2]]; return true; } return false;
     });
-    var ls = liftFor(url, titleOf(doc).replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, ''), lines(body));
+    var t0 = titleOf(doc), pg = pageOf(t0), next = findLink(doc, url, 'next', cands);
+    // 한 화를 '(第1页)', '(第2页)'처럼 여러 페이지로 나눈 사이트: '下一页'(다음 페이지) 링크가 같은 화의 뒤쪽
+    // 페이지 표시, 따로 있는 '下一章' 링크, 주소 모양(_2 등) 중 하나라도 맞아야 이어지는 페이지로 봄 (다음 화 버튼을 '下一页'라고 쓰는 사이트도 있어서)
+    var np = null, nc = null;
+    cands.forEach(function (c) {
+      if (c.t.length > 20 || c.u === url) return;
+      if (!np && /下一?[页頁]|下[页頁]|next\s*page|다음\s*(페이지|쪽)/i.test(c.t)) np = c.u;
+      else if (!nc && /下一?[章节節话話回]|next\s*chapter|다음\s*화/i.test(c.t)) nc = c.u;
+    });
+    if (np && (pg || (nc && nc !== np) || contOf(url, np))) {
+      next = np;
+      if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
+      if (part[0] >= part[1]) part[1] = part[0] + 1;
+      if (!(pg && pg.m)) part.open = 1; // 전체 페이지 수를 모름
+    } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // 마지막 페이지
+    var ls = liftFor(url, t0.replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, '').replace(PGRX, ''), lines(body));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
-      next: findLink(doc, url, 'next', cands), prev: findLink(doc, url, 'prev', cands) };
+      next: next, prev: findLink(doc, url, 'prev', cands) };
+  }
+  // 제목 끝의 페이지 표시: (第2页) (2/3页) 第2页 (2页) 등 → {n: 2, m: 3 또는 없음}
+  var PGRX = /\s*[(（【\[]?\s*第?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[页頁]\s*[)）】\]]?\s*$/;
+  function pageOf(t) {
+    var m = String(t || '').match(PGRX); if (!m) return null;
+    var n = +m[1], M = m[2] ? +m[2] : 0; return n >= 1 && n <= 99 && (!M || M >= n) ? { n: n, m: M } : null;
   }
   // 같은 사이트 주소는 브라우저가 직접 요청(쿠키·보안 헤더가 그대로 붙어 403으로 막히는 일이 적고 빠름), 실패하면 확장 요청으로
   async function sameFetch(u) {

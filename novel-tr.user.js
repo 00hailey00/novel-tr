@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.2
+// @version      2.3.3
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -282,9 +282,30 @@
       var m = x.textContent.trim().match(PR) || (/^H[123]$/.test(x.tagName) && x.textContent.match(/[(\uff08]\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*[)\uff09]\s*$/));
       if (m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] > 1) { part = [+m[1], +m[2]]; return true; } return false;
     });
-    var ls = liftFor(url, titleOf(doc).replace(/\s*[(\uff08]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)\uff09]\s*$/, ''), lines(body));
+    var t0 = titleOf(doc), pg = pageOf(t0), next = findLink(doc, url, 'next', cands);
+    // \ud55c \ud654\ub97c '(\u7b2c1\u9875)', '(\u7b2c2\u9875)'\ucc98\ub7fc \uc5ec\ub7ec \ud398\uc774\uc9c0\ub85c \ub098\ub208 \uc0ac\uc774\ud2b8: '\u4e0b\u4e00\u9875'(\ub2e4\uc74c \ud398\uc774\uc9c0) \ub9c1\ud06c\uac00 \uac19\uc740 \ud654\uc758 \ub4a4\ucabd
+    // \ud398\uc774\uc9c0 \ud45c\uc2dc, \ub530\ub85c \uc788\ub294 '\u4e0b\u4e00\u7ae0' \ub9c1\ud06c, \uc8fc\uc18c \ubaa8\uc591(_2 \ub4f1) \uc911 \ud558\ub098\ub77c\ub3c4 \ub9de\uc544\uc57c \uc774\uc5b4\uc9c0\ub294 \ud398\uc774\uc9c0\ub85c \ubd04 (\ub2e4\uc74c \ud654 \ubc84\ud2bc\uc744 '\u4e0b\u4e00\u9875'\ub77c\uace0 \uc4f0\ub294 \uc0ac\uc774\ud2b8\ub3c4 \uc788\uc5b4\uc11c)
+    var np = null, nc = null;
+    cands.forEach(function (c) {
+      if (c.t.length > 20 || c.u === url) return;
+      if (!np && /\u4e0b\u4e00?[\u9875\u9801]|\u4e0b[\u9875\u9801]|next\s*page|\ub2e4\uc74c\s*(\ud398\uc774\uc9c0|\ucabd)/i.test(c.t)) np = c.u;
+      else if (!nc && /\u4e0b\u4e00?[\u7ae0\u8282\u7bc0\u8bdd\u8a71\u56de]|next\s*chapter|\ub2e4\uc74c\s*\ud654/i.test(c.t)) nc = c.u;
+    });
+    if (np && (pg || (nc && nc !== np) || contOf(url, np))) {
+      next = np;
+      if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
+      if (part[0] >= part[1]) part[1] = part[0] + 1;
+      if (!(pg && pg.m)) part.open = 1; // \uc804\uccb4 \ud398\uc774\uc9c0 \uc218\ub97c \ubaa8\ub984
+    } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // \ub9c8\uc9c0\ub9c9 \ud398\uc774\uc9c0
+    var ls = liftFor(url, t0.replace(/\s*[(\uff08]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)\uff09]\s*$/, '').replace(PGRX, ''), lines(body));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
-      next: findLink(doc, url, 'next', cands), prev: findLink(doc, url, 'prev', cands) };
+      next: next, prev: findLink(doc, url, 'prev', cands) };
+  }
+  // \uc81c\ubaa9 \ub05d\uc758 \ud398\uc774\uc9c0 \ud45c\uc2dc: (\u7b2c2\u9875) (2/3\u9875) \u7b2c2\u9875 (2\u9875) \ub4f1 \u2192 {n: 2, m: 3 \ub610\ub294 \uc5c6\uc74c}
+  var PGRX = /\s*[(\uff08\u3010\[]?\s*\u7b2c?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[\u9875\u9801]\s*[)\uff09\u3011\]]?\s*$/;
+  function pageOf(t) {
+    var m = String(t || '').match(PGRX); if (!m) return null;
+    var n = +m[1], M = m[2] ? +m[2] : 0; return n >= 1 && n <= 99 && (!M || M >= n) ? { n: n, m: M } : null;
   }
   // \uac19\uc740 \uc0ac\uc774\ud2b8 \uc8fc\uc18c\ub294 \ube0c\ub77c\uc6b0\uc800\uac00 \uc9c1\uc811 \uc694\uccad(\ucfe0\ud0a4\u00b7\ubcf4\uc548 \ud5e4\ub354\uac00 \uadf8\ub300\ub85c \ubd99\uc5b4 403\uc73c\ub85c \ub9c9\ud788\ub294 \uc77c\uc774 \uc801\uace0 \ube60\ub984), \uc2e4\ud328\ud558\uba74 \ud655\uc7a5 \uc694\uccad\uc73c\ub85c
   async function sameFetch(u) {
@@ -1982,7 +2003,7 @@
   function setTitle(item, t) {
     item.title = t; var tp = titleParts(applyRep(t));
     if (item.cont) { // \uac19\uc740 \ud654\uc758 \ub2e4\uc74c \ucabd: \ud070 \uc81c\ubaa9 \ub300\uc2e0 '\uc774\uc5b4\uc11c' \ud45c\uc2dc
-      item.chl.textContent = (tp.label || tp.name) + ' \uc774\uc5b4\uc11c' + (item.ch.part ? ' (' + item.ch.part[0] + '/' + item.ch.part[1] + '\ucabd)' : '');
+      item.chl.textContent = (tp.label || tp.name) + ' \uc774\uc5b4\uc11c' + (item.ch.part ? ' (' + item.ch.part[0] + (item.ch.part.open ? '' : '/' + item.ch.part[1]) + '\ucabd)' : '');
       item.chl.style.display = ''; item.cht.textContent = tp.name; item.cht.style.display = 'none'; return;
     }
     item.chl.textContent = tp.label; item.chl.style.display = tp.label ? '' : 'none'; item.cht.textContent = tp.name;
