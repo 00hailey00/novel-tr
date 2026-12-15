@@ -227,17 +227,29 @@
       if (!np && /下一?[页頁]|下[页頁]|next\s*page|다음\s*(페이지|쪽)/i.test(c.t)) np = c.u;
       else if (!nc && /下一?[章节節话話回]|next\s*chapter|다음\s*화/i.test(c.t)) nc = c.u;
     });
-    if (np && (pg || (nc && nc !== np) || contOf(url, np))) {
+    // 글자 없이 그림만 있는 '다음 페이지' 버튼(360xs 등): 본문 뒤의 그림 링크 중 같은 작품 폴더의 것. '이 화가 안 끝났다'는 안내나 페이지 표시가 있을 때만
+    var note = CONTRX.test(body.textContent || '');
+    if (!np && (pg || note)) {
+      var dir = workId(url);
+      np = ([].filter.call(doc.querySelectorAll('a[href]'), function (a) {
+        if ((a.textContent || '').trim() || !a.querySelector('img') || !(body.compareDocumentPosition(a) & 4)) return false;
+        try { var u = new URL(a.getAttribute('href'), url).href; } catch (e) { return false; }
+        return u !== url && u.indexOf(dir) === 0 && u.length > dir.length && !/\/$/.test(u); // 작품 첫 화면(폴더 주소)은 빼고
+      }).map(function (a) { return new URL(a.getAttribute('href'), url).href; })[0]) || null;
+    }
+    if (np && (pg || note || (nc && nc !== np) || contOf(url, np))) {
       next = np;
       if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
       if (part[0] >= part[1]) part[1] = part[0] + 1;
       if (!(pg && pg.m)) part.open = 1; // 전체 페이지 수를 모름
     } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // 마지막 페이지
-    var ls = liftFor(url, t0.replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, '').replace(PGRX, ''), lines(body));
+    var ls = liftFor(url, t0.replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, '').replace(PGRX, ''), lines(body).filter(function (l) { return !(l.length < 60 && (CONTRX.test(l) || /阅读模式|閱讀模式/.test(l))); }));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
       next: next, prev: findLink(doc, url, 'prev', cands) };
   }
   // 제목 끝의 페이지 표시: (第2页) (2/3页) 第2页 (2页) 등 → {n: 2, m: 3 또는 없음}
+  // '이 화는 다음 페이지에 이어짐' 안내 (本章节未完结，点击下一页翻页继续阅读 등)
+  var CONTRX = /本章[节節]?(未完|没完|沒完)|[点點]击下一[页頁]|下一[页頁](翻[页頁])?继续|翻[页頁]继续阅读|继续阅读下一[页頁]/;
   var PGRX = /\s*[(（【\[]?\s*第?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[页頁]\s*[)）】\]]?\s*$/;
   function pageOf(t) {
     var m = String(t || '').match(PGRX); if (!m) return null;

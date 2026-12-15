@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.4
+// @version      2.3.5
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -291,17 +291,29 @@
       if (!np && /\u4e0b\u4e00?[\u9875\u9801]|\u4e0b[\u9875\u9801]|next\s*page|\ub2e4\uc74c\s*(\ud398\uc774\uc9c0|\ucabd)/i.test(c.t)) np = c.u;
       else if (!nc && /\u4e0b\u4e00?[\u7ae0\u8282\u7bc0\u8bdd\u8a71\u56de]|next\s*chapter|\ub2e4\uc74c\s*\ud654/i.test(c.t)) nc = c.u;
     });
-    if (np && (pg || (nc && nc !== np) || contOf(url, np))) {
+    // \uae00\uc790 \uc5c6\uc774 \uadf8\ub9bc\ub9cc \uc788\ub294 '\ub2e4\uc74c \ud398\uc774\uc9c0' \ubc84\ud2bc(360xs \ub4f1): \ubcf8\ubb38 \ub4a4\uc758 \uadf8\ub9bc \ub9c1\ud06c \uc911 \uac19\uc740 \uc791\ud488 \ud3f4\ub354\uc758 \uac83. '\uc774 \ud654\uac00 \uc548 \ub05d\ub0ac\ub2e4'\ub294 \uc548\ub0b4\ub098 \ud398\uc774\uc9c0 \ud45c\uc2dc\uac00 \uc788\uc744 \ub54c\ub9cc
+    var note = CONTRX.test(body.textContent || '');
+    if (!np && (pg || note)) {
+      var dir = workId(url);
+      np = ([].filter.call(doc.querySelectorAll('a[href]'), function (a) {
+        if ((a.textContent || '').trim() || !a.querySelector('img') || !(body.compareDocumentPosition(a) & 4)) return false;
+        try { var u = new URL(a.getAttribute('href'), url).href; } catch (e) { return false; }
+        return u !== url && u.indexOf(dir) === 0 && u.length > dir.length && !/\/$/.test(u); // \uc791\ud488 \uccab \ud654\uba74(\ud3f4\ub354 \uc8fc\uc18c)\uc740 \ube7c\uace0
+      }).map(function (a) { return new URL(a.getAttribute('href'), url).href; })[0]) || null;
+    }
+    if (np && (pg || note || (nc && nc !== np) || contOf(url, np))) {
       next = np;
       if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
       if (part[0] >= part[1]) part[1] = part[0] + 1;
       if (!(pg && pg.m)) part.open = 1; // \uc804\uccb4 \ud398\uc774\uc9c0 \uc218\ub97c \ubaa8\ub984
     } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // \ub9c8\uc9c0\ub9c9 \ud398\uc774\uc9c0
-    var ls = liftFor(url, t0.replace(/\s*[(\uff08]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)\uff09]\s*$/, '').replace(PGRX, ''), lines(body));
+    var ls = liftFor(url, t0.replace(/\s*[(\uff08]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)\uff09]\s*$/, '').replace(PGRX, ''), lines(body).filter(function (l) { return !(l.length < 60 && (CONTRX.test(l) || /\u9605\u8bfb\u6a21\u5f0f|\u95b1\u8b80\u6a21\u5f0f/.test(l))); }));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
       next: next, prev: findLink(doc, url, 'prev', cands) };
   }
   // \uc81c\ubaa9 \ub05d\uc758 \ud398\uc774\uc9c0 \ud45c\uc2dc: (\u7b2c2\u9875) (2/3\u9875) \u7b2c2\u9875 (2\u9875) \ub4f1 \u2192 {n: 2, m: 3 \ub610\ub294 \uc5c6\uc74c}
+  // '\uc774 \ud654\ub294 \ub2e4\uc74c \ud398\uc774\uc9c0\uc5d0 \uc774\uc5b4\uc9d0' \uc548\ub0b4 (\u672c\u7ae0\u8282\u672a\u5b8c\u7ed3\uff0c\u70b9\u51fb\u4e0b\u4e00\u9875\u7ffb\u9875\u7ee7\u7eed\u9605\u8bfb \ub4f1)
+  var CONTRX = /\u672c\u7ae0[\u8282\u7bc0]?(\u672a\u5b8c|\u6ca1\u5b8c|\u6c92\u5b8c)|[\u70b9\u9ede]\u51fb\u4e0b\u4e00[\u9875\u9801]|\u4e0b\u4e00[\u9875\u9801](\u7ffb[\u9875\u9801])?\u7ee7\u7eed|\u7ffb[\u9875\u9801]\u7ee7\u7eed\u9605\u8bfb|\u7ee7\u7eed\u9605\u8bfb\u4e0b\u4e00[\u9875\u9801]/;
   var PGRX = /\s*[(\uff08\u3010\[]?\s*\u7b2c?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[\u9875\u9801]\s*[)\uff09\u3011\]]?\s*$/;
   function pageOf(t) {
     var m = String(t || '').match(PGRX); if (!m) return null;
