@@ -13,6 +13,18 @@
   // 미리 번역: 0 끔 · 1 앞부분만 · 2 전체
   function preLimit() { if (syncPrefs() && !prefs.pre) stopPre(); return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; } // 다른 탭에서 바꾼 설정도 바로
   // 미리 번역을 껐을 때: 아직 화면에 없는 화의 번역(미리 번역)을 멈춤. 다음 화로 넘어가면 그때 처음부터 번역
+  // 나뉜 화(1페이지, 2페이지…)의 앞쪽 페이지인데 바로 뒤에 다음 페이지가 아닌 다른 화가 있으면(예전 버전이 건너뛴 경우, 다시 번역한 경우) 빠진 페이지를 그 사이에 채움
+  function fillPages(item) {
+    var i = chapters.indexOf(item), ch = item.ch;
+    if (i < 0 || i === chapters.length - 1 || item._filling || !ch.next || !ch.part || !(ch.part[0] < ch.part[1])) return;
+    if (ckey(chapters[i + 1].ch.url) === ckey(ch.next)) return;
+    item._filling = 1;
+    prefetch(ch.next, null, false, true).then(function (nch) {
+      item._filling = 0;
+      if (!nch || nch.err || chapters.indexOf(item) < 0 || chapters.some(function (c) { return ckey(c.ch.url) === ckey(nch.url); })) return;
+      show(nch, null, null, null, item);
+    });
+  }
   function stopPre() { Object.keys(pending).forEach(cancelPre); }
   function cancelPre(u) {
     var P = u && pending[u]; if (!P || P.finished || chapters.some(function (c) { return c.ch.url === u; })) return;
@@ -157,11 +169,12 @@
     }
     item.chl.textContent = tp.label; item.chl.style.display = tp.label ? '' : 'none'; item.cht.textContent = tp.name;
   }
-  function show(ch, old, keep, keepTitle) {
+  // after: 이 화 바로 뒤에 끼워 넣음 (빠진 페이지 채우기)
+  function show(ch, old, keep, keepTitle, after) {
     var sec = el('section'), chl = el('div', 'chl'), cht = el('h2', 'cht'), meta = el('div', 'meta');
     sec.appendChild(chl); sec.appendChild(cht); sec.appendChild(meta);
     var item = { ch: ch, sec: sec, chl: chl, cht: cht, meta: meta, title: ch.title, done: false, failed: false, nextP: null, chunks: makeChunks(ch), v: null, fp: ch.fp || fpOf(ch.lines) };
-    var prevIt = old ? chapters[chapters.indexOf(old) - 1] : chapters[chapters.length - 1];
+    var prevIt = old ? chapters[chapters.indexOf(old) - 1] : after || chapters[chapters.length - 1];
     item.cont = !!((ch.part && ch.part[0] > 1) || (prevIt && prevIt.ch.title && prevIt.ch.title === ch.title));
     if (item.cont) sec.classList.add('cpart');
     setTitle(item, ch.title);
@@ -172,7 +185,10 @@
       sec.appendChild(g); return g;
     });
     var oi = old ? chapters.indexOf(old) : -1;
-    if (oi >= 0) { old.sec.replaceWith(sec); chapters[oi] = item; } else { wrap.appendChild(sec); chapters.push(item); }
+    var ai = after ? chapters.indexOf(after) : -1;
+    if (oi >= 0) { old.sec.replaceWith(sec); chapters[oi] = item; }
+    else if (ai >= 0) { var sp = el('div', 'sep', '＊　＊　＊'); after.sec.after(sp); sp.after(sec); chapters.splice(ai + 1, 0, item); }
+    else { wrap.appendChild(sec); chapters.push(item); }
     fixNav(item); if (!tocListOf(item)) ensureToc(item);
     var notice = ch.lines.length ? siteNotice(ch.lines) : '';
     if ((!ch.lines.length && !ch.cachedOnly) || notice) { // 본문 없음 / 사이트 안내문뿐: 번역 대신 안내
@@ -259,6 +275,7 @@
       if (ch.next && !ch.guessed) recordPattern(ch.url, ch.next);
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true);
+      fillPages(item);
       updateTail(); onScroll();
       return item;
     }, function (e) {

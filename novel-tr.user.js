@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.3
+// @version      2.3.4
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1864,6 +1864,18 @@
   // \ubbf8\ub9ac \ubc88\uc5ed: 0 \ub054 \u00b7 1 \uc55e\ubd80\ubd84\ub9cc \u00b7 2 \uc804\uccb4
   function preLimit() { if (syncPrefs() && !prefs.pre) stopPre(); return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; } // \ub2e4\ub978 \ud0ed\uc5d0\uc11c \ubc14\uafbc \uc124\uc815\ub3c4 \ubc14\ub85c
   // \ubbf8\ub9ac \ubc88\uc5ed\uc744 \uaed0\uc744 \ub54c: \uc544\uc9c1 \ud654\uba74\uc5d0 \uc5c6\ub294 \ud654\uc758 \ubc88\uc5ed(\ubbf8\ub9ac \ubc88\uc5ed)\uc744 \uba48\ucda4. \ub2e4\uc74c \ud654\ub85c \ub118\uc5b4\uac00\uba74 \uadf8\ub54c \ucc98\uc74c\ubd80\ud130 \ubc88\uc5ed
+  // \ub098\ub25c \ud654(1\ud398\uc774\uc9c0, 2\ud398\uc774\uc9c0\u2026)\uc758 \uc55e\ucabd \ud398\uc774\uc9c0\uc778\ub370 \ubc14\ub85c \ub4a4\uc5d0 \ub2e4\uc74c \ud398\uc774\uc9c0\uac00 \uc544\ub2cc \ub2e4\ub978 \ud654\uac00 \uc788\uc73c\uba74(\uc608\uc804 \ubc84\uc804\uc774 \uac74\ub108\ub6f4 \uacbd\uc6b0, \ub2e4\uc2dc \ubc88\uc5ed\ud55c \uacbd\uc6b0) \ube60\uc9c4 \ud398\uc774\uc9c0\ub97c \uadf8 \uc0ac\uc774\uc5d0 \ucc44\uc6c0
+  function fillPages(item) {
+    var i = chapters.indexOf(item), ch = item.ch;
+    if (i < 0 || i === chapters.length - 1 || item._filling || !ch.next || !ch.part || !(ch.part[0] < ch.part[1])) return;
+    if (ckey(chapters[i + 1].ch.url) === ckey(ch.next)) return;
+    item._filling = 1;
+    prefetch(ch.next, null, false, true).then(function (nch) {
+      item._filling = 0;
+      if (!nch || nch.err || chapters.indexOf(item) < 0 || chapters.some(function (c) { return ckey(c.ch.url) === ckey(nch.url); })) return;
+      show(nch, null, null, null, item);
+    });
+  }
   function stopPre() { Object.keys(pending).forEach(cancelPre); }
   function cancelPre(u) {
     var P = u && pending[u]; if (!P || P.finished || chapters.some(function (c) { return c.ch.url === u; })) return;
@@ -2008,11 +2020,12 @@
     }
     item.chl.textContent = tp.label; item.chl.style.display = tp.label ? '' : 'none'; item.cht.textContent = tp.name;
   }
-  function show(ch, old, keep, keepTitle) {
+  // after: \uc774 \ud654 \ubc14\ub85c \ub4a4\uc5d0 \ub07c\uc6cc \ub123\uc74c (\ube60\uc9c4 \ud398\uc774\uc9c0 \ucc44\uc6b0\uae30)
+  function show(ch, old, keep, keepTitle, after) {
     var sec = el('section'), chl = el('div', 'chl'), cht = el('h2', 'cht'), meta = el('div', 'meta');
     sec.appendChild(chl); sec.appendChild(cht); sec.appendChild(meta);
     var item = { ch: ch, sec: sec, chl: chl, cht: cht, meta: meta, title: ch.title, done: false, failed: false, nextP: null, chunks: makeChunks(ch), v: null, fp: ch.fp || fpOf(ch.lines) };
-    var prevIt = old ? chapters[chapters.indexOf(old) - 1] : chapters[chapters.length - 1];
+    var prevIt = old ? chapters[chapters.indexOf(old) - 1] : after || chapters[chapters.length - 1];
     item.cont = !!((ch.part && ch.part[0] > 1) || (prevIt && prevIt.ch.title && prevIt.ch.title === ch.title));
     if (item.cont) sec.classList.add('cpart');
     setTitle(item, ch.title);
@@ -2023,7 +2036,10 @@
       sec.appendChild(g); return g;
     });
     var oi = old ? chapters.indexOf(old) : -1;
-    if (oi >= 0) { old.sec.replaceWith(sec); chapters[oi] = item; } else { wrap.appendChild(sec); chapters.push(item); }
+    var ai = after ? chapters.indexOf(after) : -1;
+    if (oi >= 0) { old.sec.replaceWith(sec); chapters[oi] = item; }
+    else if (ai >= 0) { var sp = el('div', 'sep', '\uff0a\u3000\uff0a\u3000\uff0a'); after.sec.after(sp); sp.after(sec); chapters.splice(ai + 1, 0, item); }
+    else { wrap.appendChild(sec); chapters.push(item); }
     fixNav(item); if (!tocListOf(item)) ensureToc(item);
     var notice = ch.lines.length ? siteNotice(ch.lines) : '';
     if ((!ch.lines.length && !ch.cachedOnly) || notice) { // \ubcf8\ubb38 \uc5c6\uc74c / \uc0ac\uc774\ud2b8 \uc548\ub0b4\ubb38\ubfd0: \ubc88\uc5ed \ub300\uc2e0 \uc548\ub0b4
@@ -2110,6 +2126,7 @@
       if (ch.next && !ch.guessed) recordPattern(ch.url, ch.next);
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true);
+      fillPages(item);
       updateTail(); onScroll();
       return item;
     }, function (e) {
@@ -3398,6 +3415,9 @@
       closeSheet(); cacheDel(rit.ch.url); delete pending[rit.ch.url];
       var ridx = chapters.indexOf(rit);
       rit.ch.retrans = (rit.ch.retrans || 0) + 1;
+      // \uc6d0\ubcf8\uc744 \ub2e4\uc2dc \uc77d\uc5b4 \uc634: \uc608\uc804\uc5d0 \uc77d\uc740 \ub0b4\uc6a9\uc5d4 '\ub2e4\uc74c \ud398\uc774\uc9c0' \uc815\ubcf4\uac00 \uc5c6\uc744 \uc218 \uc788\uc74c (\ubabb \uc77d\uc73c\uba74 \uc788\ub358 \uac78\ub85c)
+      var fresh = await prefetch(rit.ch.url, 0); if (fresh && !fresh.err && fresh.lines && fresh.lines.length) { fresh.retrans = rit.ch.retrans; rit.ch = fresh; }
+      if (chapters.indexOf(rit) < 0) return;
       show(rit.ch, rit);
       if (chapters[ridx]) scrollToItem(chapters[ridx]);
       toast('\uc774 \ud654\ub97c \ub2e4\uc2dc \ubc88\uc5ed\ud558\uace0 \uc788\uc5b4\uc694');

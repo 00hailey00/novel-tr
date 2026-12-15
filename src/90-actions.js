@@ -181,6 +181,9 @@
       closeSheet(); cacheDel(rit.ch.url); delete pending[rit.ch.url];
       var ridx = chapters.indexOf(rit);
       rit.ch.retrans = (rit.ch.retrans || 0) + 1;
+      // 원본을 다시 읽어 옴: 예전에 읽은 내용엔 '다음 페이지' 정보가 없을 수 있음 (못 읽으면 있던 걸로)
+      var fresh = await prefetch(rit.ch.url, 0); if (fresh && !fresh.err && fresh.lines && fresh.lines.length) { fresh.retrans = rit.ch.retrans; rit.ch = fresh; }
+      if (chapters.indexOf(rit) < 0) return;
       show(rit.ch, rit);
       if (chapters[ridx]) scrollToItem(chapters[ridx]);
       toast('이 화를 다시 번역하고 있어요');
