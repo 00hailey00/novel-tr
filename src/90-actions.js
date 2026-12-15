@@ -65,7 +65,7 @@
     }
     if (name === 'dlg') { prefs.dlg = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'just') { prefs.just = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
-    if (name === 'pre') { prefs.pre = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
+    if (name === 'pre') { prefs.pre = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); if (!prefs.pre) stopPre(); else kickPre(); return; }
     if (name === 'ind') { prefs.ind = prefs.ind ? 0 : 1; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'autoNext') { prefs.auto = prefs.auto ? 0 : 1; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'step') {
@@ -73,7 +73,7 @@
       var x = Math.round((prefs[S[0]] + S[2] * +t.dataset.d) * 100) / 100;
       prefs[S[0]] = Math.min(S[4], Math.max(S[3], x)); savePrefs(); applyPrefs(); syncPanel(); return;
     }
-    if (name === 'reset') { prefs = fill({ v: 2 }); savePrefs(); applyPrefs(); toast('보기 설정을 초기화했어요'); return; }
+    if (name === 'reset') { var D0 = fill({ v: 2 }); Object.keys(prefs).forEach(function (k) { if (!(k in D0)) delete prefs[k]; }); Object.assign(prefs, D0); savePrefs(); applyPrefs(); toast('보기 설정을 초기화했어요'); return; }
     if (name === 'api') { closeSheet(); window.open(SETTINGS_URL, 'nvtrSettings'); return; }
     if (name === 'paraRetr') { var hp = holdP; closeSheet(); retrParagraph(hp); return; }
     if (name === 'gloss') { gOpen = -1; gDelAsk = -1; openGloss(); if (!app.classList.contains('sheet')) showSheet(); return; }

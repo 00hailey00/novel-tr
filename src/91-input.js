@@ -122,7 +122,7 @@
   // 설정 페이지에서 돌아오면 바로 반영
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    var p = gget(PK, null); if (p && (p.ts || 0) > (prefs.ts || 0)) { prefs = fill(p); applyPrefs(); }
+    if (syncPrefs()) { applyPrefs(); if (!prefs.pre) stopPre(); else kickPre(); }
     chapters.forEach(function (it) {
       if (it.failed && /설정|토큰/.test(it.sec.textContent) && cfg()) { delete pending[it.ch.url]; show(it.ch, it); }
       // 화면이 꺼졌다 켜진 경우: 2분 넘게 진행이 없던 번역은 바로 이어서 다시 시도

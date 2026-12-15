@@ -107,7 +107,24 @@
   var prefs = gget(PK, {}) || {};
   if (!prefs.v) { if (!prefs.font || prefs.font === 'sys') prefs.font = 'pretendard'; prefs.v = 2; } // 고딕(프리텐다드)을 새 기본으로
   prefs = fill(JSON.parse(JSON.stringify(prefs)));
-  function savePrefs() { prefs.ts = Date.now(); gset(PK, JSON.parse(JSON.stringify(prefs))); }
+  // 탭 여러 개: 저장할 때 이 탭에서 바꾼 항목만 덮어씀 (예전엔 옛 설정을 통째로 저장해서, 다른 탭에서 끈 '미리 번역'이 다시 켜지곤 했음)
+  // prefsBase = 이 탭이 마지막으로 읽거나 저장한 값. 이것과 다른 항목이 이 탭에서 바꾼 것
+  function pclone(o) { return JSON.parse(JSON.stringify(o)); }
+  var prefsBase = pclone(prefs);
+  function psame(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function savePrefs() {
+    var S = fill(pclone(gget(PK, null) || prefsBase));
+    Object.keys(prefs).forEach(function (k) { if (k !== 'ts' && !psame(prefs[k], prefsBase[k])) S[k] = pclone(prefs[k]); });
+    S.ts = Date.now(); gset(PK, S);
+    syncPrefsFrom(S);
+  }
+  // 다른 탭에서 저장한 설정 받기. 바뀐 게 있으면 true
+  function syncPrefs() { var S = gget(PK, null); return S ? syncPrefsFrom(fill(pclone(S))) : false; }
+  function syncPrefsFrom(S) {
+    var ch = false;
+    Object.keys(S).forEach(function (k) { if (!psame(prefs[k], S[k])) { prefs[k] = pclone(S[k]); ch = true; } });
+    prefsBase = pclone(S); return ch;
+  }
   var loadedFonts = {};
   // 직접 입력한 글꼴: 이름(구글 폰트 이름이면 불러옴) 또는 글꼴 파일 주소(.woff2 등)
   function customFont() {

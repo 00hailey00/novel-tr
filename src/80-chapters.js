@@ -11,7 +11,21 @@
     return P;
   }
   // 미리 번역: 0 끔 · 1 앞부분만 · 2 전체
-  function preLimit() { return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; }
+  function preLimit() { if (syncPrefs() && !prefs.pre) stopPre(); return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; } // 다른 탭에서 바꾼 설정도 바로
+  // 미리 번역을 껐을 때: 아직 화면에 없는 화의 번역(미리 번역)을 멈춤. 다음 화로 넘어가면 그때 처음부터 번역
+  function stopPre() { Object.keys(pending).forEach(cancelPre); }
+  function cancelPre(u) {
+    var P = u && pending[u]; if (!P || P.finished || chapters.some(function (c) { return c.ch.url === u; })) return;
+    P.ctl.cancel = true; delete pending[u];
+  }
+  // 마지막 화의 다음 화를 지금 설정대로 미리 번역. 미리 번역을 켰을 때, 목차를 읽고 다음 화 주소가 바뀌었을 때
+  // (예전엔 주소가 바뀌면 미리 받아 둔 것만 버리고 새로 시작하지 않아서, 이어 읽기가 꺼져 있으면 미리 번역이 안 됐음)
+  function kickPre() {
+    var L = lastItem(); if (!L || !L.done || L.isLast || !L.ch.next) return;
+    var lim = preLimit();
+    if (!L.nextP) { L.nextP = prefetch(L.ch.next, lim, true, L.forceNext); L.forceNext = false; return; }
+    if (lim !== 0) L.nextP.then(function (ch) { if (ch && !ch.err && ch.url && !pending[ch.url]) startTranslate(ch, null, null, lim); });
+  }
   // 번역 중에 멈췄을 때: 끝난 부분은 살리고 나머지만 새로 시작
   function restartTranslate(item) {
     var old = pending[item.ch.url], keep = {}, title = null;
@@ -321,7 +335,11 @@
     var i = tocIndex(list, it.ch); if (i < 0) return;
     var inToc = {}; list.forEach(function (c) { inToc[ckey(c.u)] = 1; });
     var tn = i + 1 < list.length ? list[i + 1].u : null, tp = i > 0 ? list[i - 1].u : null;
-    if (tn && ckey(it.ch.next || '') !== ckey(tn) && !(it.ch.next && !inToc[ckey(it.ch.next)] && contOf(it.ch.url, it.ch.next))) { it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true; }
+    if (tn && ckey(it.ch.next || '') !== ckey(tn) && !(it.ch.next && !inToc[ckey(it.ch.next)] && contOf(it.ch.url, it.ch.next))) {
+      cancelPre(it.ch.next); // 잘못 짚은 다음 화를 미리 번역하던 건 멈춤
+      it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true;
+      if (it === lastItem()) kickPre();
+    }
     if (tp && ckey(it.ch.prev || '') !== ckey(tp) && !(it.ch.prev && !inToc[ckey(it.ch.prev)] && contOf(it.ch.prev, it.ch.url))) it.ch.prev = tp;
   }
   // b가 a의 다음 쪽(같은 화의 2쪽 등)처럼 보이는지: 확장자를 뗀 주소가 a 뒤에 _2, -2, /2, ?page=2 같은 것만 붙은 모양

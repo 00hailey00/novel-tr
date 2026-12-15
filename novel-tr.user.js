@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.1
+// @version      2.3.2
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1021,7 +1021,24 @@
   var prefs = gget(PK, {}) || {};
   if (!prefs.v) { if (!prefs.font || prefs.font === 'sys') prefs.font = 'pretendard'; prefs.v = 2; } // \uace0\ub515(\ud504\ub9ac\ud150\ub2e4\ub4dc)\uc744 \uc0c8 \uae30\ubcf8\uc73c\ub85c
   prefs = fill(JSON.parse(JSON.stringify(prefs)));
-  function savePrefs() { prefs.ts = Date.now(); gset(PK, JSON.parse(JSON.stringify(prefs))); }
+  // \ud0ed \uc5ec\ub7ec \uac1c: \uc800\uc7a5\ud560 \ub54c \uc774 \ud0ed\uc5d0\uc11c \ubc14\uafbc \ud56d\ubaa9\ub9cc \ub36e\uc5b4\uc500 (\uc608\uc804\uc5d4 \uc61b \uc124\uc815\uc744 \ud1b5\uc9f8\ub85c \uc800\uc7a5\ud574\uc11c, \ub2e4\ub978 \ud0ed\uc5d0\uc11c \ub048 '\ubbf8\ub9ac \ubc88\uc5ed'\uc774 \ub2e4\uc2dc \ucf1c\uc9c0\uace4 \ud588\uc74c)
+  // prefsBase = \uc774 \ud0ed\uc774 \ub9c8\uc9c0\ub9c9\uc73c\ub85c \uc77d\uac70\ub098 \uc800\uc7a5\ud55c \uac12. \uc774\uac83\uacfc \ub2e4\ub978 \ud56d\ubaa9\uc774 \uc774 \ud0ed\uc5d0\uc11c \ubc14\uafbc \uac83
+  function pclone(o) { return JSON.parse(JSON.stringify(o)); }
+  var prefsBase = pclone(prefs);
+  function psame(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function savePrefs() {
+    var S = fill(pclone(gget(PK, null) || prefsBase));
+    Object.keys(prefs).forEach(function (k) { if (k !== 'ts' && !psame(prefs[k], prefsBase[k])) S[k] = pclone(prefs[k]); });
+    S.ts = Date.now(); gset(PK, S);
+    syncPrefsFrom(S);
+  }
+  // \ub2e4\ub978 \ud0ed\uc5d0\uc11c \uc800\uc7a5\ud55c \uc124\uc815 \ubc1b\uae30. \ubc14\ub010 \uac8c \uc788\uc73c\uba74 true
+  function syncPrefs() { var S = gget(PK, null); return S ? syncPrefsFrom(fill(pclone(S))) : false; }
+  function syncPrefsFrom(S) {
+    var ch = false;
+    Object.keys(S).forEach(function (k) { if (!psame(prefs[k], S[k])) { prefs[k] = pclone(S[k]); ch = true; } });
+    prefsBase = pclone(S); return ch;
+  }
   var loadedFonts = {};
   // \uc9c1\uc811 \uc785\ub825\ud55c \uae00\uaf34: \uc774\ub984(\uad6c\uae00 \ud3f0\ud2b8 \uc774\ub984\uc774\uba74 \ubd88\ub7ec\uc634) \ub610\ub294 \uae00\uaf34 \ud30c\uc77c \uc8fc\uc18c(.woff2 \ub4f1)
   function customFont() {
@@ -1824,7 +1841,21 @@
     return P;
   }
   // \ubbf8\ub9ac \ubc88\uc5ed: 0 \ub054 \u00b7 1 \uc55e\ubd80\ubd84\ub9cc \u00b7 2 \uc804\uccb4
-  function preLimit() { return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; }
+  function preLimit() { if (syncPrefs() && !prefs.pre) stopPre(); return prefs.pre === 2 ? null : prefs.pre === 0 ? 0 : 1; } // \ub2e4\ub978 \ud0ed\uc5d0\uc11c \ubc14\uafbc \uc124\uc815\ub3c4 \ubc14\ub85c
+  // \ubbf8\ub9ac \ubc88\uc5ed\uc744 \uaed0\uc744 \ub54c: \uc544\uc9c1 \ud654\uba74\uc5d0 \uc5c6\ub294 \ud654\uc758 \ubc88\uc5ed(\ubbf8\ub9ac \ubc88\uc5ed)\uc744 \uba48\ucda4. \ub2e4\uc74c \ud654\ub85c \ub118\uc5b4\uac00\uba74 \uadf8\ub54c \ucc98\uc74c\ubd80\ud130 \ubc88\uc5ed
+  function stopPre() { Object.keys(pending).forEach(cancelPre); }
+  function cancelPre(u) {
+    var P = u && pending[u]; if (!P || P.finished || chapters.some(function (c) { return c.ch.url === u; })) return;
+    P.ctl.cancel = true; delete pending[u];
+  }
+  // \ub9c8\uc9c0\ub9c9 \ud654\uc758 \ub2e4\uc74c \ud654\ub97c \uc9c0\uae08 \uc124\uc815\ub300\ub85c \ubbf8\ub9ac \ubc88\uc5ed. \ubbf8\ub9ac \ubc88\uc5ed\uc744 \ucf30\uc744 \ub54c, \ubaa9\ucc28\ub97c \uc77d\uace0 \ub2e4\uc74c \ud654 \uc8fc\uc18c\uac00 \ubc14\ub00c\uc5c8\uc744 \ub54c
+  // (\uc608\uc804\uc5d4 \uc8fc\uc18c\uac00 \ubc14\ub00c\uba74 \ubbf8\ub9ac \ubc1b\uc544 \ub454 \uac83\ub9cc \ubc84\ub9ac\uace0 \uc0c8\ub85c \uc2dc\uc791\ud558\uc9c0 \uc54a\uc544\uc11c, \uc774\uc5b4 \uc77d\uae30\uac00 \uaebc\uc838 \uc788\uc73c\uba74 \ubbf8\ub9ac \ubc88\uc5ed\uc774 \uc548 \ub410\uc74c)
+  function kickPre() {
+    var L = lastItem(); if (!L || !L.done || L.isLast || !L.ch.next) return;
+    var lim = preLimit();
+    if (!L.nextP) { L.nextP = prefetch(L.ch.next, lim, true, L.forceNext); L.forceNext = false; return; }
+    if (lim !== 0) L.nextP.then(function (ch) { if (ch && !ch.err && ch.url && !pending[ch.url]) startTranslate(ch, null, null, lim); });
+  }
   // \ubc88\uc5ed \uc911\uc5d0 \uba48\ucdc4\uc744 \ub54c: \ub05d\ub09c \ubd80\ubd84\uc740 \uc0b4\ub9ac\uace0 \ub098\uba38\uc9c0\ub9cc \uc0c8\ub85c \uc2dc\uc791
   function restartTranslate(item) {
     var old = pending[item.ch.url], keep = {}, title = null;
@@ -2134,7 +2165,11 @@
     var i = tocIndex(list, it.ch); if (i < 0) return;
     var inToc = {}; list.forEach(function (c) { inToc[ckey(c.u)] = 1; });
     var tn = i + 1 < list.length ? list[i + 1].u : null, tp = i > 0 ? list[i - 1].u : null;
-    if (tn && ckey(it.ch.next || '') !== ckey(tn) && !(it.ch.next && !inToc[ckey(it.ch.next)] && contOf(it.ch.url, it.ch.next))) { it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true; }
+    if (tn && ckey(it.ch.next || '') !== ckey(tn) && !(it.ch.next && !inToc[ckey(it.ch.next)] && contOf(it.ch.url, it.ch.next))) {
+      cancelPre(it.ch.next); // \uc798\ubabb \uc9da\uc740 \ub2e4\uc74c \ud654\ub97c \ubbf8\ub9ac \ubc88\uc5ed\ud558\ub358 \uac74 \uba48\ucda4
+      it.ch.next = tn; it.ch.guessed = 0; it.nextP = null; it.isLast = false; it.forceNext = true;
+      if (it === lastItem()) kickPre();
+    }
     if (tp && ckey(it.ch.prev || '') !== ckey(tp) && !(it.ch.prev && !inToc[ckey(it.ch.prev)] && contOf(it.ch.prev, it.ch.url))) it.ch.prev = tp;
   }
   // b\uac00 a\uc758 \ub2e4\uc74c \ucabd(\uac19\uc740 \ud654\uc758 2\ucabd \ub4f1)\ucc98\ub7fc \ubcf4\uc774\ub294\uc9c0: \ud655\uc7a5\uc790\ub97c \ub5c0 \uc8fc\uc18c\uac00 a \ub4a4\uc5d0 _2, -2, /2, ?page=2 \uac19\uc740 \uac83\ub9cc \ubd99\uc740 \ubaa8\uc591
@@ -3226,7 +3261,7 @@
     }
     if (name === 'dlg') { prefs.dlg = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'just') { prefs.just = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
-    if (name === 'pre') { prefs.pre = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); return; }
+    if (name === 'pre') { prefs.pre = +t.dataset.v; savePrefs(); applyPrefs(); syncPanel(); if (!prefs.pre) stopPre(); else kickPre(); return; }
     if (name === 'ind') { prefs.ind = prefs.ind ? 0 : 1; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'autoNext') { prefs.auto = prefs.auto ? 0 : 1; savePrefs(); applyPrefs(); syncPanel(); return; }
     if (name === 'step') {
@@ -3234,7 +3269,7 @@
       var x = Math.round((prefs[S[0]] + S[2] * +t.dataset.d) * 100) / 100;
       prefs[S[0]] = Math.min(S[4], Math.max(S[3], x)); savePrefs(); applyPrefs(); syncPanel(); return;
     }
-    if (name === 'reset') { prefs = fill({ v: 2 }); savePrefs(); applyPrefs(); toast('\ubcf4\uae30 \uc124\uc815\uc744 \ucd08\uae30\ud654\ud588\uc5b4\uc694'); return; }
+    if (name === 'reset') { var D0 = fill({ v: 2 }); Object.keys(prefs).forEach(function (k) { if (!(k in D0)) delete prefs[k]; }); Object.assign(prefs, D0); savePrefs(); applyPrefs(); toast('\ubcf4\uae30 \uc124\uc815\uc744 \ucd08\uae30\ud654\ud588\uc5b4\uc694'); return; }
     if (name === 'api') { closeSheet(); window.open(SETTINGS_URL, 'nvtrSettings'); return; }
     if (name === 'paraRetr') { var hp = holdP; closeSheet(); retrParagraph(hp); return; }
     if (name === 'gloss') { gOpen = -1; gDelAsk = -1; openGloss(); if (!app.classList.contains('sheet')) showSheet(); return; }
@@ -3522,7 +3557,7 @@
   // \uc124\uc815 \ud398\uc774\uc9c0\uc5d0\uc11c \ub3cc\uc544\uc624\uba74 \ubc14\ub85c \ubc18\uc601
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    var p = gget(PK, null); if (p && (p.ts || 0) > (prefs.ts || 0)) { prefs = fill(p); applyPrefs(); }
+    if (syncPrefs()) { applyPrefs(); if (!prefs.pre) stopPre(); else kickPre(); }
     chapters.forEach(function (it) {
       if (it.failed && /\uc124\uc815|\ud1a0\ud070/.test(it.sec.textContent) && cfg()) { delete pending[it.ch.url]; show(it.ch, it); }
       // \ud654\uba74\uc774 \uaebc\uc84c\ub2e4 \ucf1c\uc9c4 \uacbd\uc6b0: 2\ubd84 \ub118\uac8c \uc9c4\ud589\uc774 \uc5c6\ub358 \ubc88\uc5ed\uc740 \ubc14\ub85c \uc774\uc5b4\uc11c \ub2e4\uc2dc \uc2dc\ub3c4
