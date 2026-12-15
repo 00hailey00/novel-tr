@@ -227,17 +227,19 @@
       if (!np && /下一?[页頁]|下[页頁]|next\s*page|다음\s*(페이지|쪽)/i.test(c.t)) np = c.u;
       else if (!nc && /下一?[章节節话話回]|next\s*chapter|다음\s*화/i.test(c.t)) nc = c.u;
     });
-    // 글자 없이 그림만 있는 '다음 페이지' 버튼(360xs 등): 본문 뒤의 그림 링크 중 같은 작품 폴더의 것. '이 화가 안 끝났다'는 안내나 페이지 표시가 있을 때만
-    var note = CONTRX.test(body.textContent || '');
-    if (!np && (pg || note)) {
+    // 글자 없이 그림만 있는 '다음 페이지' 버튼(360xs 등): 본문 뒤의 그림 링크 중 같은 작품 폴더의 것. '이 화가 안 끝났다'는 안내나 페이지 표시가 있을 때만.
+    // 이런 버튼은 페이지의 스크립트가 주소를 넣는 경우가 많아서(받아 온 HTML의 주소는 엉뚱한 곳), pageImg 표시를 해 두고 prefetch가 진짜로 열어 다시 읽음
+    var btxt = body.textContent || '', note = CONTRX.test(btxt), ended = /本章[节節]?(已?完结|完結|完)[)）。]|本章完/.test(btxt), pageImg = false, next0 = next;
+    if (!np && !ended && (note || (pg && !nc))) { // 마지막 페이지('本章节完结', '下一章' 링크가 있음)에서는 찾지 않음
       var dir = workId(url);
       np = ([].filter.call(doc.querySelectorAll('a[href]'), function (a) {
         if ((a.textContent || '').trim() || !a.querySelector('img') || !(body.compareDocumentPosition(a) & 4)) return false;
         try { var u = new URL(a.getAttribute('href'), url).href; } catch (e) { return false; }
         return u !== url && u.indexOf(dir) === 0 && u.length > dir.length && !/\/$/.test(u); // 작품 첫 화면(폴더 주소)은 빼고
       }).map(function (a) { return new URL(a.getAttribute('href'), url).href; })[0]) || null;
+      pageImg = !!np;
     }
-    if (np && (pg || note || (nc && nc !== np) || contOf(url, np))) {
+    if (np && !ended && (pg || note || (nc && nc !== np) || contOf(url, np))) {
       next = np;
       if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
       if (part[0] >= part[1]) part[1] = part[0] + 1;
@@ -245,7 +247,7 @@
     } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // 마지막 페이지
     var ls = liftFor(url, t0.replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, '').replace(PGRX, ''), lines(body).filter(function (l) { return !(l.length < 60 && (CONTRX.test(l) || /阅读模式|閱讀模式/.test(l))); }));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
-      next: next, prev: findLink(doc, url, 'prev', cands) };
+      next: next, prev: findLink(doc, url, 'prev', cands), pageImg: pageImg && next === np, next0: next0 };
   }
   // 제목 끝의 페이지 표시: (第2页) (2/3页) 第2页 (2页) 등 → {n: 2, m: 3 또는 없음}
   // '이 화는 다음 페이지에 이어짐' 안내 (本章节未完结，点击下一页翻页继续阅读 등)

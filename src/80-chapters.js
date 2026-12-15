@@ -19,7 +19,7 @@
     if (i < 0 || i === chapters.length - 1 || item._filling || !ch.next || !ch.part || !(ch.part[0] < ch.part[1])) return;
     if (ckey(chapters[i + 1].ch.url) === ckey(ch.next)) return;
     item._filling = 1;
-    prefetch(ch.next, null, false, true).then(function (nch) {
+    prefetch(ch.next, null, false, true, ch).then(function (nch) {
       item._filling = 0;
       if (!nch || nch.err || chapters.indexOf(item) < 0 || chapters.some(function (c) { return ckey(c.ch.url) === ckey(nch.url); })) return;
       show(nch, null, null, null, item);
@@ -35,7 +35,7 @@
   function kickPre() {
     var L = lastItem(); if (!L || !L.done || L.isLast || !L.ch.next) return;
     var lim = preLimit();
-    if (!L.nextP) { L.nextP = prefetch(L.ch.next, lim, true, L.forceNext); L.forceNext = false; return; }
+    if (!L.nextP) { L.nextP = prefetch(L.ch.next, lim, true, L.forceNext, L.ch); L.forceNext = false; return; }
     if (lim !== 0) L.nextP.then(function (ch) { if (ch && !ch.err && ch.url && !pending[ch.url]) startTranslate(ch, null, null, lim); });
   }
   // 번역 중에 멈췄을 때: 끝난 부분은 살리고 나머지만 새로 시작
@@ -47,7 +47,8 @@
   }
   // 페이지를 '진짜로' 열어서(숨긴 창) 자바스크립트가 그린 뒤의 모습을 가져옴
   // 원본 HTML에 본문이나 다음 화 버튼이 없는 사이트(스크립트로 그리는 사이트)용
-  function getDocLive(url) {
+  // minWait: 다 그려진 뒤에도 이만큼은 기다림 (스크립트가 버튼 주소를 늦게 넣는 사이트)
+  function getDocLive(url, minWait) {
     return new Promise(function (res, rej) {
       var f = document.createElement('iframe'), t0 = Date.now(), fin = false, lastHl = -1, lastCh = Date.now();
       f.__nvKeep = 1;
@@ -68,6 +69,7 @@
             if (hl !== lastHl) { lastHl = hl; lastCh = Date.now(); }
             var calm = Date.now() - lastCh; // 글자 수가 한동안 그대로면 다 그려진 것
             ok = hl > 150 ? (nx || el2 > 3000) : hl >= 4 && d.readyState === 'complete' && calm > 2500 && (nx ? el2 > 5000 : el2 > 8000);
+            if (ok && minWait && (el2 < minWait || d.readyState !== 'complete')) ok = false;
           } catch (e) { }
           if (ok) return end(snap());
         }
@@ -116,12 +118,24 @@
     if (limit !== 0) startTranslate(ch, null, null, limit);
     return ch;
   }
-  async function prefetch(url, limit, asNext, force) {
+  // from: 이 주소로 오게 한 앞 화(나뉜 화의 앞 페이지면, 받아 온 게 정말 그다음 페이지인지 확인)
+  async function prefetch(url, limit, asNext, force, from) {
     if (asNext && !force && chapters.some(function (c) { return ckey(c.ch.url) === ckey(url) || (c.ch.toc && ckey(c.ch.toc) === ckey(url)); }))
       return { err: new Error('마지막 화인 것 같아요'), last: true }; // 다음 화 링크가 지금 화나 목차를 가리킴
     try {
       var ch = null, err = null;
       try { ch = chapterFull(await getDoc(url), url); } catch (e) { err = e; }
+      if (ch && ch.pageImg) { // 그림 '다음 페이지' 버튼의 진짜 주소는 페이지를 실제로 열어야 나옴
+        try { var lv = chapterFull(await getDocLive(url, 2500), url); if (lv.lines.length) ch = lv; else throw 0; }
+        catch (e) { ch.next = ch.next0; ch.part = null; ch.pageImg = false; } // 못 열면 페이지는 포기하고 다음 화로 (엉뚱한 화로 가지 않게)
+      }
+      if (ch && from && from.part && from.part[0] < from.part[1] && !(ch.title === from.title && (!ch.part || ch.part[0] === from.part[0] + 1))) {
+        // 앞 페이지의 '다음 페이지' 주소가 엉뚱한 화로 갔음: 앞 페이지를 실제로 열어 버튼 주소를 다시 읽음 (스크립트가 주소를 넣는 사이트)
+        var fl = null; try { fl = chapterFull(await getDocLive(from.url, 2500), from.url); } catch (e) { }
+        if (fl && fl.next && ckey(fl.next) !== ckey(url) && fl.part && fl.part[0] < fl.part[1]) { from.next = fl.next; return prefetch(fl.next, limit, asNext, force, null); }
+        from.part = null; // 그래도 안 되면 페이지는 포기하고 목차 순서대로
+        return { err: new Error('다음 페이지를 찾지 못했어요'), last: true };
+      }
       if (!ch && cachedOnly(url)) return cachedOnly(url, limit); // 막혔어도 번역해 둔 화면 기다리지 않고 바로 (이전 화, 다음 화도)
       // 원본에 본문이 없거나 다음 화 링크가 없으면, 진짜로 열어서 다시 확인
       if (!ch || !ch.next || hanLen(ch.lines.join('')) < 200) {
@@ -274,7 +288,7 @@
       row.appendChild(rt); row.appendChild(fn); sec.appendChild(row);
       if (ch.next && !ch.guessed) recordPattern(ch.url, ch.next);
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
-      if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true);
+      if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true, false, ch);
       fillPages(item);
       updateTail(); onScroll();
       return item;
@@ -383,7 +397,7 @@
     }
     if (!L || !(L.done || L.skipped) || appending || !L.ch.next || L.isLast) return null;
     appending = true; L.nextErr = null; updateTail();
-    if (!L.nextP) { L.nextP = prefetch(L.ch.next, null, true, L.forceNext); L.forceNext = false; }
+    if (!L.nextP) { L.nextP = prefetch(L.ch.next, null, true, L.forceNext, L.ch); L.forceNext = false; }
     var g0 = viewGen, nch = await L.nextP;
     if (g0 !== viewGen) return null; // 그사이 다른 화(서재·목차)로 바뀜
     appending = false;

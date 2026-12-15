@@ -16,6 +16,12 @@
   try {
     first = chapterFull(document, location.href);
     if (!VIA_HASH && hanLen(first.lines.join('')) < 200) throw new Error('not novel');
+    if (first.pageImg) { // 그림 '다음 페이지' 버튼에 페이지 스크립트가 진짜 주소를 넣을 때까지 잠깐 (아래에서 사이트 타이머를 다 멈추기 전에)
+      for (var wi = 0, h0 = first.next; wi < 5; wi++) {
+        await new Promise(function (ok) { setTimeout(ok, 400); });
+        try { var f2 = chapterFull(document, location.href); if (f2.next !== h0) { first = f2; break; } } catch (e) { }
+      }
+    }
   } catch (e) {
     if (VIA_HASH) { alert(e.message); return; }
     addLauncher(); return; // 번역 탭에서 소설이 아닌 페이지로 이동한 경우: 평소처럼
