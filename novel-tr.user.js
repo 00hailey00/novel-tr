@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.0
+// @version      2.3.1
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2697,9 +2697,13 @@
         .sort(function (a, b) { return a.g - b.g || a.n - b.n || a.i - b.i; }).map(function (x) { return x.c; });
     }
     var nums = list.map(function (c) { return chNum(c.t); }), have = nums.filter(function (x) { return x != null; }).length;
-    if (have < list.length * 0.6) { // \ubc88\ud638\uac00 \ubcc4\ub85c \uc5c6\uc73c\uba74 \uc21c\uc11c\ub9cc \ubcf4\uace0, \uac70\uafb8\ub85c(\ucd5c\uc2e0 \ud654\ubd80\ud130)\uba74 \ub4a4\uc9d1\uc74c
-      return list;
-    }
+    if (have < list.length * 0.6) return list; // \ubc88\ud638\uac00 \ubcc4\ub85c \uc5c6\uc73c\uba74 \uc0ac\uc774\ud2b8 \uc21c\uc11c \uadf8\ub300\ub85c
+    // \uc0ac\uc774\ud2b8 \uc21c\uc11c\uac00 \uc774\ubbf8 \uac70\uc758 \ubc88\ud638 \uc21c\uc774\uba74 \uadf8\ub300\ub85c \ub460. \ubcf8\ud3b8 \ub4a4\uc758 \uc678\uc804(\u756a\u59161, \u5185\u60c51\u2026)\uc774\ub098 \uad8c\ub9c8\ub2e4 1\ud654\ubd80\ud130 \ub2e4\uc2dc \uc138\ub294 \ubaa9\ub85d\uc774
+    // \ubc88\ud638\ub9cc \ubcf4\uace0 \uc904 \uc138\uc6b0\uba74 \ubcf8\ud3b8 \uc0ac\uc774\uc5d0 \uc11e\uc5ec \ubc84\ub9bc. \uac70\uc758 \uac70\uafb8\ub85c(\ucd5c\uc2e0 \ud654\ubd80\ud130)\uba74 \ub4a4\uc9d1\uace0, \ub4a4\uc8fd\ubc15\uc8fd\uc77c \ub54c\ub9cc \ubc88\ud638\ub85c \uc904 \uc138\uc6c0
+    var seq = nums.filter(function (x) { return x != null; }), up = 0, down = 0;
+    for (var q = 1; q < seq.length; q++) { if (seq[q] > seq[q - 1]) up++; else if (seq[q] < seq[q - 1]) down++; }
+    if (up + down && up >= (up + down) * 0.8) return list;
+    if (up + down && down >= (up + down) * 0.8) return list.slice().reverse();
     return list.map(function (c, i) { return { c: c, n: nums[i], i: i }; })
       .sort(function (a, b) {
         if (a.n == null && b.n == null) return a.i - b.i;
@@ -2742,7 +2746,18 @@
     var curHit = 0, curN = chNum(it.title || ''), curAlias = !grp && !have[ckey(it.ch.url)] && curN != null && nums[curN];
     var curTi = grp && !have[ckey(it.ch.url)] ? tocTitleHit(list, it.ch.title || '') : -1, curRow = curTi >= 0 ? list[curTi] : null; if (curRow) curAlias = true; // \ud569\ubcf8: \ubaa9\ub85d\uc5d0 \uc5c6\ub294 \uc8fc\uc18c\ub85c \uc5f0 \ud654\ub294 \uc81c\ubaa9\uc73c\ub85c // \uc9c0\uae08 \ud654\uac00 \ubaa9\ucc28\uc5d0 \uc5c6\ub294 2\ucabd\uc774\uba74 \uac19\uc740 \ubc88\ud638 \uc904\uc744 '\uc77d\ub294 \uc911'\uc73c\ub85c
     if (!have[ckey(it.ch.url)] && !curAlias && extra.indexOf(ckey(it.ch.url)) < 0) extra.push(ckey(it.ch.url));
-    if (extra.length) list = sortToc(list.concat(extra.map(function (k) { return { u: k, t: (I0[k] && I0[k].t) || it.title || k, extra: 1 }; })));
+    if (extra.length) {
+      var exs = extra.map(function (k) { return { u: k, t: (I0[k] && I0[k].t) || it.title || k, extra: 1 }; });
+      if (!list.length) list = sortToc(exs);
+      else { // \uc0ac\uc774\ud2b8 \ubaa9\ucc28 \uc21c\uc11c\ub294 \uadf8\ub300\ub85c \ub450\uace0, \ubc88\uc5ed\ud574 \ub454 \ud654\ub97c \ubc88\ud638\uac00 \ub354 \ud070 \uccab \ud654 \uc55e\uc5d0 \ub07c\uc6c0 (\ubc88\ud638\uac00 \uc5c6\uc73c\uba74 \ub9e8 \ub05d)
+        list = list.slice();
+        exs.forEach(function (e) {
+          var n = chNum(e.t), at = list.length;
+          if (n != null) for (var j = 0; j < list.length; j++) { var m = chNum(list[j].t); if (m != null && m > n) { at = j; break; } }
+          list.splice(at, 0, e);
+        });
+      }
+    }
     // \ud654 \ubc88\ud638\uac00 \ud06c\uac8c \uac74\ub108\ub6f0\ub294 \uacf3: \uc0ac\uc774\ud2b8 \ubaa9\ucc28\uac00 \uc77c\ubd80\ub9cc \ubcf4\uc5ec \uc8fc\ub294 \uacbd\uc6b0 \uc54c\ub824 \uc90c
     var gap = null, prevN = null;
     list.forEach(function (c) { var n = chNum(c.t); if (n != null && n >= 1) { if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n; } });
@@ -2760,7 +2775,7 @@
       if (st && (subCnt[st] >= 3 || badTitle(tr0.t))) { var v0 = cacheGet(c.u); if (v0) { var nn = chNum(c.t); v0.title = nn != null && nn >= 1 ? '\uc81c' + (nn | 0) + '\ud654' : c.t; cachePut(c.u, v0, (cIndex()[ckey(c.u)] || {}).w); st = ''; } }
       if (tr0 && !st && !stripNum(c.t)) liftCached(c.u);
     });
-    var TT = gget('tt:' + it.ch.id, {}) || {}, ttMiss = {};
+    var TT = gget('tt:' + it.ch.id, {}) || {}, ttMiss = {}, labSeen = {}; // labSeen: 'N\ud654' \ud45c\uc2dc\ub294 \uadf8 \ubc88\ud638\uac00 \ucc98\uc74c \ub098\uc62c \ub54c\ub9cc (\ubcf8\ud3b8 \ub4a4 \uc678\uc804 1, 2\u2026\ub294 \ubc88\ud638 \uc5c6\uc774 \uc81c\ubaa9\ub9cc)
     var rows = list.map(function (c, i) {
       var tr = cacheHas(c.u); if (tr && idxBad(ckey(c.u))) tr = null;
       var isRead = read[ckey(c.u)] || read[c.u], isCur = ckey(c.u) === ckey(cur) || c === curRow || (curAlias && !curRow && !curHit && (chNum(c.t) === curN || chNum((cacheHas(c.u) || {}).t || '') === curN) && (curHit = 1));
@@ -2774,7 +2789,7 @@
       subT = applyRep(subT);
       var small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
-      var lab = num != null && num >= 1 && num % 1 === 0 ? num + '\ud654' : '';
+      var lab = num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '\ud654' : ''; if (lab) labSeen[num] = 1;
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
         (c.extra && tr && !isCur ? '<span class="xdel" data-act="extraDel" data-u="' + esc(c.u) + '" aria-label="\uc774 \ubc88\uc5ed \uc9c0\uc6b0\uae30">' + I.x + '</span>' : '') +
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '\uc81c\ubaa9 \uc5c6\ub294 \ud654' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +

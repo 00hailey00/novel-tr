@@ -264,9 +264,13 @@
         .sort(function (a, b) { return a.g - b.g || a.n - b.n || a.i - b.i; }).map(function (x) { return x.c; });
     }
     var nums = list.map(function (c) { return chNum(c.t); }), have = nums.filter(function (x) { return x != null; }).length;
-    if (have < list.length * 0.6) { // 번호가 별로 없으면 순서만 보고, 거꾸로(최신 화부터)면 뒤집음
-      return list;
-    }
+    if (have < list.length * 0.6) return list; // 번호가 별로 없으면 사이트 순서 그대로
+    // 사이트 순서가 이미 거의 번호 순이면 그대로 둠. 본편 뒤의 외전(番外1, 内情1…)이나 권마다 1화부터 다시 세는 목록이
+    // 번호만 보고 줄 세우면 본편 사이에 섞여 버림. 거의 거꾸로(최신 화부터)면 뒤집고, 뒤죽박죽일 때만 번호로 줄 세움
+    var seq = nums.filter(function (x) { return x != null; }), up = 0, down = 0;
+    for (var q = 1; q < seq.length; q++) { if (seq[q] > seq[q - 1]) up++; else if (seq[q] < seq[q - 1]) down++; }
+    if (up + down && up >= (up + down) * 0.8) return list;
+    if (up + down && down >= (up + down) * 0.8) return list.slice().reverse();
     return list.map(function (c, i) { return { c: c, n: nums[i], i: i }; })
       .sort(function (a, b) {
         if (a.n == null && b.n == null) return a.i - b.i;
@@ -309,7 +313,18 @@
     var curHit = 0, curN = chNum(it.title || ''), curAlias = !grp && !have[ckey(it.ch.url)] && curN != null && nums[curN];
     var curTi = grp && !have[ckey(it.ch.url)] ? tocTitleHit(list, it.ch.title || '') : -1, curRow = curTi >= 0 ? list[curTi] : null; if (curRow) curAlias = true; // 합본: 목록에 없는 주소로 연 화는 제목으로 // 지금 화가 목차에 없는 2쪽이면 같은 번호 줄을 '읽는 중'으로
     if (!have[ckey(it.ch.url)] && !curAlias && extra.indexOf(ckey(it.ch.url)) < 0) extra.push(ckey(it.ch.url));
-    if (extra.length) list = sortToc(list.concat(extra.map(function (k) { return { u: k, t: (I0[k] && I0[k].t) || it.title || k, extra: 1 }; })));
+    if (extra.length) {
+      var exs = extra.map(function (k) { return { u: k, t: (I0[k] && I0[k].t) || it.title || k, extra: 1 }; });
+      if (!list.length) list = sortToc(exs);
+      else { // 사이트 목차 순서는 그대로 두고, 번역해 둔 화를 번호가 더 큰 첫 화 앞에 끼움 (번호가 없으면 맨 끝)
+        list = list.slice();
+        exs.forEach(function (e) {
+          var n = chNum(e.t), at = list.length;
+          if (n != null) for (var j = 0; j < list.length; j++) { var m = chNum(list[j].t); if (m != null && m > n) { at = j; break; } }
+          list.splice(at, 0, e);
+        });
+      }
+    }
     // 화 번호가 크게 건너뛰는 곳: 사이트 목차가 일부만 보여 주는 경우 알려 줌
     var gap = null, prevN = null;
     list.forEach(function (c) { var n = chNum(c.t); if (n != null && n >= 1) { if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n; } });
@@ -327,7 +342,7 @@
       if (st && (subCnt[st] >= 3 || badTitle(tr0.t))) { var v0 = cacheGet(c.u); if (v0) { var nn = chNum(c.t); v0.title = nn != null && nn >= 1 ? '제' + (nn | 0) + '화' : c.t; cachePut(c.u, v0, (cIndex()[ckey(c.u)] || {}).w); st = ''; } }
       if (tr0 && !st && !stripNum(c.t)) liftCached(c.u);
     });
-    var TT = gget('tt:' + it.ch.id, {}) || {}, ttMiss = {};
+    var TT = gget('tt:' + it.ch.id, {}) || {}, ttMiss = {}, labSeen = {}; // labSeen: 'N화' 표시는 그 번호가 처음 나올 때만 (본편 뒤 외전 1, 2…는 번호 없이 제목만)
     var rows = list.map(function (c, i) {
       var tr = cacheHas(c.u); if (tr && idxBad(ckey(c.u))) tr = null;
       var isRead = read[ckey(c.u)] || read[c.u], isCur = ckey(c.u) === ckey(cur) || c === curRow || (curAlias && !curRow && !curHit && (chNum(c.t) === curN || chNum((cacheHas(c.u) || {}).t || '') === curN) && (curHit = 1));
@@ -341,7 +356,7 @@
       subT = applyRep(subT);
       var small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
-      var lab = num != null && num >= 1 && num % 1 === 0 ? num + '화' : '';
+      var lab = num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '화' : ''; if (lab) labSeen[num] = 1;
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
         (c.extra && tr && !isCur ? '<span class="xdel" data-act="extraDel" data-u="' + esc(c.u) + '" aria-label="이 번역 지우기">' + I.x + '</span>' : '') +
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '제목 없는 화' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +
