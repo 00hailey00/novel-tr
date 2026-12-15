@@ -230,10 +230,12 @@
     // 글자 없이 그림만 있는 '다음 페이지' 버튼(360xs 등): 본문 뒤의 그림 링크 중 같은 작품 폴더의 것. '이 화가 안 끝났다'는 안내나 페이지 표시가 있을 때만.
     // 이런 버튼은 페이지의 스크립트가 주소를 넣는 경우가 많아서(받아 온 HTML의 주소는 엉뚱한 곳), pageImg 표시를 해 두고 prefetch가 진짜로 열어 다시 읽음
     var btxt = body.textContent || '', note = CONTRX.test(btxt), ended = /本章[节節]?(已?完结|完結|完)[)）。]|本章完/.test(btxt), pageImg = false, next0 = next;
+    if (!np && !ended && (note || (pg && !nc))) np = scriptNext(doc, url); // 버튼 주소를 스크립트 안에 숨긴 사이트(360xs): 스크립트에서 찾음
     if (!np && !ended && (note || (pg && !nc))) { // 마지막 페이지('本章节完结', '下一章' 링크가 있음)에서는 찾지 않음
       var dir = workId(url);
       np = ([].filter.call(doc.querySelectorAll('a[href]'), function (a) {
         if ((a.textContent || '').trim() || !a.querySelector('img') || !(body.compareDocumentPosition(a) & 4)) return false;
+        if (/pre|back|return|top/i.test((a.className || '') + ' ' + (a.id || ''))) return false; // '이전' 버튼(book_pre, funprev 등)은 빼고
         try { var u = new URL(a.getAttribute('href'), url).href; } catch (e) { return false; }
         return u !== url && u.indexOf(dir) === 0 && u.length > dir.length && !/\/$/.test(u); // 작품 첫 화면(폴더 주소)은 빼고
       }).map(function (a) { return new URL(a.getAttribute('href'), url).href; })[0]) || null;
@@ -250,6 +252,34 @@
       next: next, prev: findLink(doc, url, 'prev', cands), pageImg: pageImg && next === np, next0: next0 };
   }
   // 제목 끝의 페이지 표시: (第2页) (2/3页) 第2页 (2页) 등 → {n: 2, m: 3 또는 없음}
+  // p,a,c,k,e,d 꼴로 감싼 스크립트(흔한 자바스크립트 압축기)를 실행하지 않고 풀어서 글자로
+  function unpackJs(src) {
+    var out = [], re = /\}\s*\(\s*'((?:\\.|[^'\\])*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'((?:\\.|[^'\\])*)'\.split\(\s*'\|'\s*\)/g, m;
+    while ((m = re.exec(src))) {
+      var p = m[1].replace(/\\(.)/g, '$1'), a = +m[2], c = +m[3], k = m[4].split('|'), d = {};
+      var enc = function (n) { return (n < a ? '' : enc(Math.floor(n / a))) + ((n = n % a) > 35 ? String.fromCharCode(n + 29) : n.toString(36)); };
+      while (c--) d[enc(c)] = k[c] || enc(c);
+      out.push(p.replace(/\b\w+\b/g, function (w) { return Object.prototype.hasOwnProperty.call(d, w) ? d[w] : w; }));
+    }
+    return out.join('\n');
+  }
+  // 페이지의 스크립트에만 있는 같은 작품 폴더의 주소 (본문 링크에는 없는 것) = '다음 페이지' 버튼이 가는 곳. 하나로 모일 때만 믿음
+  function scriptNext(doc, url) {
+    try {
+      var src = [].map.call(doc.querySelectorAll('script:not([src])'), function (x) { return x.textContent; }).join('\n') + '\n' +
+        [].map.call(doc.querySelectorAll('[onerror],[onload],[onclick]'), function (x) { return (x.getAttribute('onerror') || '') + (x.getAttribute('onload') || '') + (x.getAttribute('onclick') || ''); }).join('\n');
+      src += '\n' + unpackJs(src);
+      var dir = workId(url), inDom = {}, got = {};
+      [].forEach.call(doc.querySelectorAll('a[href]'), function (a) { try { inDom[new URL(a.getAttribute('href'), url).href.replace(/\.html?$/i, '')] = 1; } catch (e) { } });
+      (src.match(/['"](?:https?:)?\/[^'"\s<>]+['"]/g) || []).forEach(function (s) {
+        var u; try { u = new URL(s.slice(1, -1), url).href; } catch (e) { return; }
+        var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
+        if (u.indexOf(dir) !== 0 || /\/$/.test(u) || k === url.replace(/[?#].*$/, '').replace(/\.html?$/i, '') || inDom[k] || /\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u)) return;
+        if (!got[k] || /\.html?$/i.test(u)) got[k] = u; // 같은 주소면 .html이 붙은 쪽
+      });
+      var ks = Object.keys(got); return ks.length === 1 ? got[ks[0]] : null;
+    } catch (e) { return null; }
+  }
   // '이 화는 다음 페이지에 이어짐' 안내 (本章节未完结，点击下一页翻页继续阅读 등)
   var CONTRX = /本章[节節]?(未完|没完|沒完)|[点點]击下一[页頁]|下一[页頁](翻[页頁])?继续|翻[页頁]继续阅读|继续阅读下一[页頁]/;
   var PGRX = /\s*[(（【\[]?\s*第?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[页頁]\s*[)）】\]]?\s*$/;

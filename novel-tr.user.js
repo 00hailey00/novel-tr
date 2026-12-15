@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.6
+// @version      2.3.7
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -294,10 +294,12 @@
     // \uae00\uc790 \uc5c6\uc774 \uadf8\ub9bc\ub9cc \uc788\ub294 '\ub2e4\uc74c \ud398\uc774\uc9c0' \ubc84\ud2bc(360xs \ub4f1): \ubcf8\ubb38 \ub4a4\uc758 \uadf8\ub9bc \ub9c1\ud06c \uc911 \uac19\uc740 \uc791\ud488 \ud3f4\ub354\uc758 \uac83. '\uc774 \ud654\uac00 \uc548 \ub05d\ub0ac\ub2e4'\ub294 \uc548\ub0b4\ub098 \ud398\uc774\uc9c0 \ud45c\uc2dc\uac00 \uc788\uc744 \ub54c\ub9cc.
     // \uc774\ub7f0 \ubc84\ud2bc\uc740 \ud398\uc774\uc9c0\uc758 \uc2a4\ud06c\ub9bd\ud2b8\uac00 \uc8fc\uc18c\ub97c \ub123\ub294 \uacbd\uc6b0\uac00 \ub9ce\uc544\uc11c(\ubc1b\uc544 \uc628 HTML\uc758 \uc8fc\uc18c\ub294 \uc5c9\ub6b1\ud55c \uacf3), pageImg \ud45c\uc2dc\ub97c \ud574 \ub450\uace0 prefetch\uac00 \uc9c4\uc9dc\ub85c \uc5f4\uc5b4 \ub2e4\uc2dc \uc77d\uc74c
     var btxt = body.textContent || '', note = CONTRX.test(btxt), ended = /\u672c\u7ae0[\u8282\u7bc0]?(\u5df2?\u5b8c\u7ed3|\u5b8c\u7d50|\u5b8c)[)\uff09\u3002]|\u672c\u7ae0\u5b8c/.test(btxt), pageImg = false, next0 = next;
+    if (!np && !ended && (note || (pg && !nc))) np = scriptNext(doc, url); // \ubc84\ud2bc \uc8fc\uc18c\ub97c \uc2a4\ud06c\ub9bd\ud2b8 \uc548\uc5d0 \uc228\uae34 \uc0ac\uc774\ud2b8(360xs): \uc2a4\ud06c\ub9bd\ud2b8\uc5d0\uc11c \ucc3e\uc74c
     if (!np && !ended && (note || (pg && !nc))) { // \ub9c8\uc9c0\ub9c9 \ud398\uc774\uc9c0('\u672c\u7ae0\u8282\u5b8c\u7ed3', '\u4e0b\u4e00\u7ae0' \ub9c1\ud06c\uac00 \uc788\uc74c)\uc5d0\uc11c\ub294 \ucc3e\uc9c0 \uc54a\uc74c
       var dir = workId(url);
       np = ([].filter.call(doc.querySelectorAll('a[href]'), function (a) {
         if ((a.textContent || '').trim() || !a.querySelector('img') || !(body.compareDocumentPosition(a) & 4)) return false;
+        if (/pre|back|return|top/i.test((a.className || '') + ' ' + (a.id || ''))) return false; // '\uc774\uc804' \ubc84\ud2bc(book_pre, funprev \ub4f1)\uc740 \ube7c\uace0
         try { var u = new URL(a.getAttribute('href'), url).href; } catch (e) { return false; }
         return u !== url && u.indexOf(dir) === 0 && u.length > dir.length && !/\/$/.test(u); // \uc791\ud488 \uccab \ud654\uba74(\ud3f4\ub354 \uc8fc\uc18c)\uc740 \ube7c\uace0
       }).map(function (a) { return new URL(a.getAttribute('href'), url).href; })[0]) || null;
@@ -314,6 +316,34 @@
       next: next, prev: findLink(doc, url, 'prev', cands), pageImg: pageImg && next === np, next0: next0 };
   }
   // \uc81c\ubaa9 \ub05d\uc758 \ud398\uc774\uc9c0 \ud45c\uc2dc: (\u7b2c2\u9875) (2/3\u9875) \u7b2c2\u9875 (2\u9875) \ub4f1 \u2192 {n: 2, m: 3 \ub610\ub294 \uc5c6\uc74c}
+  // p,a,c,k,e,d \uaf34\ub85c \uac10\uc2fc \uc2a4\ud06c\ub9bd\ud2b8(\ud754\ud55c \uc790\ubc14\uc2a4\ud06c\ub9bd\ud2b8 \uc555\ucd95\uae30)\ub97c \uc2e4\ud589\ud558\uc9c0 \uc54a\uace0 \ud480\uc5b4\uc11c \uae00\uc790\ub85c
+  function unpackJs(src) {
+    var out = [], re = /\}\s*\(\s*'((?:\\.|[^'\\])*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'((?:\\.|[^'\\])*)'\.split\(\s*'\|'\s*\)/g, m;
+    while ((m = re.exec(src))) {
+      var p = m[1].replace(/\\(.)/g, '$1'), a = +m[2], c = +m[3], k = m[4].split('|'), d = {};
+      var enc = function (n) { return (n < a ? '' : enc(Math.floor(n / a))) + ((n = n % a) > 35 ? String.fromCharCode(n + 29) : n.toString(36)); };
+      while (c--) d[enc(c)] = k[c] || enc(c);
+      out.push(p.replace(/\b\w+\b/g, function (w) { return Object.prototype.hasOwnProperty.call(d, w) ? d[w] : w; }));
+    }
+    return out.join('\n');
+  }
+  // \ud398\uc774\uc9c0\uc758 \uc2a4\ud06c\ub9bd\ud2b8\uc5d0\ub9cc \uc788\ub294 \uac19\uc740 \uc791\ud488 \ud3f4\ub354\uc758 \uc8fc\uc18c (\ubcf8\ubb38 \ub9c1\ud06c\uc5d0\ub294 \uc5c6\ub294 \uac83) = '\ub2e4\uc74c \ud398\uc774\uc9c0' \ubc84\ud2bc\uc774 \uac00\ub294 \uacf3. \ud558\ub098\ub85c \ubaa8\uc77c \ub54c\ub9cc \ubbff\uc74c
+  function scriptNext(doc, url) {
+    try {
+      var src = [].map.call(doc.querySelectorAll('script:not([src])'), function (x) { return x.textContent; }).join('\n') + '\n' +
+        [].map.call(doc.querySelectorAll('[onerror],[onload],[onclick]'), function (x) { return (x.getAttribute('onerror') || '') + (x.getAttribute('onload') || '') + (x.getAttribute('onclick') || ''); }).join('\n');
+      src += '\n' + unpackJs(src);
+      var dir = workId(url), inDom = {}, got = {};
+      [].forEach.call(doc.querySelectorAll('a[href]'), function (a) { try { inDom[new URL(a.getAttribute('href'), url).href.replace(/\.html?$/i, '')] = 1; } catch (e) { } });
+      (src.match(/['"](?:https?:)?\/[^'"\s<>]+['"]/g) || []).forEach(function (s) {
+        var u; try { u = new URL(s.slice(1, -1), url).href; } catch (e) { return; }
+        var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
+        if (u.indexOf(dir) !== 0 || /\/$/.test(u) || k === url.replace(/[?#].*$/, '').replace(/\.html?$/i, '') || inDom[k] || /\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u)) return;
+        if (!got[k] || /\.html?$/i.test(u)) got[k] = u; // \uac19\uc740 \uc8fc\uc18c\uba74 .html\uc774 \ubd99\uc740 \ucabd
+      });
+      var ks = Object.keys(got); return ks.length === 1 ? got[ks[0]] : null;
+    } catch (e) { return null; }
+  }
   // '\uc774 \ud654\ub294 \ub2e4\uc74c \ud398\uc774\uc9c0\uc5d0 \uc774\uc5b4\uc9d0' \uc548\ub0b4 (\u672c\u7ae0\u8282\u672a\u5b8c\u7ed3\uff0c\u70b9\u51fb\u4e0b\u4e00\u9875\u7ffb\u9875\u7ee7\u7eed\u9605\u8bfb \ub4f1)
   var CONTRX = /\u672c\u7ae0[\u8282\u7bc0]?(\u672a\u5b8c|\u6ca1\u5b8c|\u6c92\u5b8c)|[\u70b9\u9ede]\u51fb\u4e0b\u4e00[\u9875\u9801]|\u4e0b\u4e00[\u9875\u9801](\u7ffb[\u9875\u9801])?\u7ee7\u7eed|\u7ffb[\u9875\u9801]\u7ee7\u7eed\u9605\u8bfb|\u7ee7\u7eed\u9605\u8bfb\u4e0b\u4e00[\u9875\u9801]/;
   var PGRX = /\s*[(\uff08\u3010\[]?\s*\u7b2c?\s*(\d{1,3})\s*(?:\/\s*(\d{1,3})\s*)?[\u9875\u9801]\s*[)\uff09\u3011\]]?\s*$/;
