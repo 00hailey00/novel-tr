@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.3
+// @version      2.4.4
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2367,14 +2367,36 @@
   }
   // \ud654 \ud558\ub098\ub9cc \uc0c8\ub85c \uc5f4\uae30 (\uc11c\uc7ac \u00b7 \ubaa9\ucc28 \u00b7 \uc774\uc804 \ud654\uc5d0\uc11c)
   var viewGen = 0;
+  // \uc774 \uc8fc\uc18c\uac00 \uc18d\ud55c \uc791\ud488\uc758 \ubc88\uc5ed\ud574 \ub454 \ud654\ub4e4 (\ucd5c\uadfc\uc5d0 \ubc88\uc5ed\ud55c \uac83 \uba3c\uc800)
+  function workCached(url, wid) {
+    var L = libAll(), I = cIndex(), k0 = ckey(url), id = wid || null, d0 = workId(url);
+    if (!id) Object.keys(L).some(function (i) { var w = L[i]; if (w && w.last && ckey(w.last.url) === k0) { id = i; return true; } return false; });
+    if (!id && I[k0]) id = I[k0].w;
+    if (!id) Object.keys(L).some(function (i) { var w = L[i]; if (w && w.last && workId(w.last.url) === d0) { id = i; return true; } return false; }); // \uac19\uc740 \ud3f4\ub354\uc758 \uc791\ud488
+    if (!id) return [];
+    return Object.keys(I).filter(function (k) { return I[k] && I[k].w === id && !I[k].b; }).sort(function (a, b) { return (I[b].ts || 0) - (I[a].ts || 0); });
+  }
+  // \ud654\ub97c \ubabb \uc5f4\uc5c8\uc744 \ub54c: \uc774\uc720\uc640 \ud568\uaed8 \ub2e4\uc2dc \uc2dc\ub3c4, \uadf8 \uc0ac\uc774\ud2b8\uc5d0\uc11c \uc9c1\uc811 \uc5f4\uae30, \ubc88\uc5ed\ud574 \ub454 \ud654 \ubcf4\uae30
+  function openFail(url, err, wid) {
+    var host = ''; try { host = new URL(url).host; } catch (e) { }
+    var other = host && host !== location.host, m = String(err && err.message || err);
+    tail.innerHTML = '';
+    tail.appendChild(el('div', 'er', /\b403\b/.test(m) && other ? host + '\uc774(\uac00) \ub2e4\ub978 \uc0ac\uc774\ud2b8\uc758 \ud0ed\uc5d0\uc11c \ubcf4\ub0b4\ub294 \uc694\uccad\uc744 \ub9c9\uc558\uc5b4\uc694 (403). \uadf8 \uc0ac\uc774\ud2b8\uc5d0\uc11c \uc9c1\uc811 \uc5f4\uba74 \ub3fc\uc694.' : '\ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + m));
+    var row = el('div', 'endrow'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
+    var b = el('button', 'btn' + (other ? '' : ' pri'), '\ub2e4\uc2dc \uc2dc\ub3c4'); b.dataset.act = 'open'; b.dataset.u = url; row.appendChild(b);
+    var o = el('button', 'btn' + (other ? ' pri' : ''), other ? host + '\uc5d0\uc11c \uc5f4\uae30' : '\uc6d0\ubcf8 \ud398\uc774\uc9c0\ub85c \uc5f4\uae30'); o.dataset.act = 'openReal'; o.dataset.u = url; row.appendChild(o);
+    tail.appendChild(row);
+    var cc = workCached(url, wid);
+    if (cc.length) { var c = el('button', 'btn', '\ubc88\uc5ed\ud574 \ub454 \ud654 \ubcf4\uae30 (' + cc.length + '\ud654)'); c.dataset.act = 'open'; c.dataset.u = cc[0]; c.style.marginTop = '10px'; tail.appendChild(c); }
+  }
   async function openChapter(url, from, para) {
     if (tts.playing) ttsStop(true); // \ub2e4\ub978 \ud654\ub85c \ubc14\uafb8\uba74 \uc77d\uae30\ub3c4 \uba48\ucda4
-    var g0 = ++viewGen; appending = false;
+    var g0 = ++viewGen, wid0 = lastItem() && lastItem().ch.id; appending = false;
     closePage(); closeSheet(); setUI(false);
     wrap.innerHTML = ''; chapters = []; tail.innerHTML = '<div class="spin">\ubd88\ub7ec\uc624\ub294 \uc911</div>'; sc.scrollTop = 0; curShown = -1;
     var ch = await prefetch(url);
     if (g0 !== viewGen) return; // \ub354 \ub098\uc911\uc5d0 \uc5f0 \ud654\uac00 \uc788\uc74c
-    if (ch.err) { tail.innerHTML = ''; tail.appendChild(el('div', 'er', '\ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + ch.err.message)); var b = el('button', 'btn pri', '\ub2e4\uc2dc \uc2dc\ub3c4'); b.dataset.act = 'open'; b.dataset.u = url; tail.appendChild(b); return; }
+    if (ch.err) { openFail(url, ch.err, wid0); return; }
     show(ch).then(function (it) { if (it && it.done && from === 'lib') restorePos(it); if (it && para != null) goPara(it, para); });
   }
 

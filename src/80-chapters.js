@@ -430,14 +430,36 @@
   }
   // 화 하나만 새로 열기 (서재 · 목차 · 이전 화에서)
   var viewGen = 0;
+  // 이 주소가 속한 작품의 번역해 둔 화들 (최근에 번역한 것 먼저)
+  function workCached(url, wid) {
+    var L = libAll(), I = cIndex(), k0 = ckey(url), id = wid || null, d0 = workId(url);
+    if (!id) Object.keys(L).some(function (i) { var w = L[i]; if (w && w.last && ckey(w.last.url) === k0) { id = i; return true; } return false; });
+    if (!id && I[k0]) id = I[k0].w;
+    if (!id) Object.keys(L).some(function (i) { var w = L[i]; if (w && w.last && workId(w.last.url) === d0) { id = i; return true; } return false; }); // 같은 폴더의 작품
+    if (!id) return [];
+    return Object.keys(I).filter(function (k) { return I[k] && I[k].w === id && !I[k].b; }).sort(function (a, b) { return (I[b].ts || 0) - (I[a].ts || 0); });
+  }
+  // 화를 못 열었을 때: 이유와 함께 다시 시도, 그 사이트에서 직접 열기, 번역해 둔 화 보기
+  function openFail(url, err, wid) {
+    var host = ''; try { host = new URL(url).host; } catch (e) { }
+    var other = host && host !== location.host, m = String(err && err.message || err);
+    tail.innerHTML = '';
+    tail.appendChild(el('div', 'er', /\b403\b/.test(m) && other ? host + '이(가) 다른 사이트의 탭에서 보내는 요청을 막았어요 (403). 그 사이트에서 직접 열면 돼요.' : '불러오지 못했어요: ' + m));
+    var row = el('div', 'endrow'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
+    var b = el('button', 'btn' + (other ? '' : ' pri'), '다시 시도'); b.dataset.act = 'open'; b.dataset.u = url; row.appendChild(b);
+    var o = el('button', 'btn' + (other ? ' pri' : ''), other ? host + '에서 열기' : '원본 페이지로 열기'); o.dataset.act = 'openReal'; o.dataset.u = url; row.appendChild(o);
+    tail.appendChild(row);
+    var cc = workCached(url, wid);
+    if (cc.length) { var c = el('button', 'btn', '번역해 둔 화 보기 (' + cc.length + '화)'); c.dataset.act = 'open'; c.dataset.u = cc[0]; c.style.marginTop = '10px'; tail.appendChild(c); }
+  }
   async function openChapter(url, from, para) {
     if (tts.playing) ttsStop(true); // 다른 화로 바꾸면 읽기도 멈춤
-    var g0 = ++viewGen; appending = false;
+    var g0 = ++viewGen, wid0 = lastItem() && lastItem().ch.id; appending = false;
     closePage(); closeSheet(); setUI(false);
     wrap.innerHTML = ''; chapters = []; tail.innerHTML = '<div class="spin">불러오는 중</div>'; sc.scrollTop = 0; curShown = -1;
     var ch = await prefetch(url);
     if (g0 !== viewGen) return; // 더 나중에 연 화가 있음
-    if (ch.err) { tail.innerHTML = ''; tail.appendChild(el('div', 'er', '불러오지 못했어요: ' + ch.err.message)); var b = el('button', 'btn pri', '다시 시도'); b.dataset.act = 'open'; b.dataset.u = url; tail.appendChild(b); return; }
+    if (ch.err) { openFail(url, ch.err, wid0); return; }
     show(ch).then(function (it) { if (it && it.done && from === 'lib') restorePos(it); if (it && para != null) goPara(it, para); });
   }
 
