@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.2
+// @version      2.4.3
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -337,13 +337,15 @@
         [].map.call(doc.querySelectorAll('[onerror],[onload],[onclick]'), function (x) { return (x.getAttribute('onerror') || '') + (x.getAttribute('onload') || '') + (x.getAttribute('onclick') || ''); }).join('\n');
       src += '\n' + unpackJs(src);
       var dir = workId(url), inDom = {}, got = {}, self = url.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
-      var ok = function (u) { var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, ''); return u.indexOf(dir) === 0 && !/\/$/.test(u) && k !== self && !/\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u); };
+      // \uc8fc\uc18c \uc870\uac01\uc5d0 '/'\uac00 \ub4e4\uc5b4\uac00\ub294 \uc0ac\uc774\ud2b8(360xs: \u2026/book/427655/ssyaWm/CAZY\u2026.html)\ub294 \uc9c0\uae08 \ud398\uc774\uc9c0\uac00 \ud55c \ub2e8\uacc4 \uc544\ub798 \ud3f4\ub354\ub85c \ubcf4\uc784 \u2192 \ud55c \ub2e8\uacc4 \uc704 \ud3f4\ub354\ub3c4 \uac19\uc740 \uc791\ud488\uc73c\ub85c
+      var up = dir.replace(/[^\/]+\/$/, ''), upOk = (up.match(/\//g) || []).length >= 5; // https://host/a/b/ \ucc98\ub7fc \ud3f4\ub354\uac00 \ub458 \uc774\uc0c1\uc77c \ub54c\ub9cc
+      var ok = function (u, wide) { var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, ''); return (u.indexOf(dir) === 0 || (wide && upOk && u.indexOf(up) === 0)) && !/\/$/.test(u) && k !== self && !/\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u); };
       // 1) \ubc84\ud2bc\uc774 \uc2e4\uc81c\ub85c \uac00\ub294 \uacf3: 'location.href = \ubcc0\uc218' \uc758 \uadf8 \ubcc0\uc218\uc5d0 \ub123\uc740 \uc8fc\uc18c (360xs: location.href = ___XSXSXS)
       var vm, vre = /location(?:\.href)?\s*=\s*([A-Za-z_$][\w$]*)\s*[;\n}]/g;
       while ((vm = vre.exec(src))) {
-        if (doc === document) { try { var pw = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, lv = pw[vm[1]]; if (typeof lv === 'string') { var lu = new URL(lv, url).href; if (ok(lu)) return lu; } } catch (e) { } } // \uc9c0\uae08 \uc5f4\ub9b0 \ud398\uc774\uc9c0\uba74 \uc2a4\ud06c\ub9bd\ud2b8\uac00 \ub9cc\ub4e0 \uac12\uc744 \ubc14\ub85c
+        if (doc === document) { try { var pw = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, lv = pw[vm[1]]; if (typeof lv === 'string') { var lu = new URL(lv, url).href; if (ok(lu, true)) return lu; } } catch (e) { } } // \uc9c0\uae08 \uc5f4\ub9b0 \ud398\uc774\uc9c0\uba74 \uc2a4\ud06c\ub9bd\ud2b8\uac00 \ub9cc\ub4e0 \uac12\uc744 \ubc14\ub85c
         var am = src.match(new RegExp('(?:^|[^\\w$.])' + vm[1].replace(/\$/g, '\\$') + "\\s*=\\s*['\"]([^'\"]+)['\"]"));
-        if (am) { try { var vu = new URL(am[1], url).href; if (ok(vu)) return vu; } catch (e) { } }
+        if (am) { try { var vu = new URL(am[1], url).href; if (ok(vu, true)) return vu; } catch (e) { } }
       }
       [].forEach.call(doc.querySelectorAll('a[href]'), function (a) { try { inDom[new URL(a.getAttribute('href'), url).href.replace(/\.html?$/i, '')] = 1; } catch (e) { } });
       (src.match(/['"](?:https?:)?\/[^'"\s<>]+['"]/g) || []).forEach(function (s) {

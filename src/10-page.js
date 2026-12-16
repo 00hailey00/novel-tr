@@ -273,13 +273,15 @@
         [].map.call(doc.querySelectorAll('[onerror],[onload],[onclick]'), function (x) { return (x.getAttribute('onerror') || '') + (x.getAttribute('onload') || '') + (x.getAttribute('onclick') || ''); }).join('\n');
       src += '\n' + unpackJs(src);
       var dir = workId(url), inDom = {}, got = {}, self = url.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
-      var ok = function (u) { var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, ''); return u.indexOf(dir) === 0 && !/\/$/.test(u) && k !== self && !/\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u); };
+      // 주소 조각에 '/'가 들어가는 사이트(360xs: …/book/427655/ssyaWm/CAZY….html)는 지금 페이지가 한 단계 아래 폴더로 보임 → 한 단계 위 폴더도 같은 작품으로
+      var up = dir.replace(/[^\/]+\/$/, ''), upOk = (up.match(/\//g) || []).length >= 5; // https://host/a/b/ 처럼 폴더가 둘 이상일 때만
+      var ok = function (u, wide) { var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, ''); return (u.indexOf(dir) === 0 || (wide && upOk && u.indexOf(up) === 0)) && !/\/$/.test(u) && k !== self && !/\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u); };
       // 1) 버튼이 실제로 가는 곳: 'location.href = 변수' 의 그 변수에 넣은 주소 (360xs: location.href = ___XSXSXS)
       var vm, vre = /location(?:\.href)?\s*=\s*([A-Za-z_$][\w$]*)\s*[;\n}]/g;
       while ((vm = vre.exec(src))) {
-        if (doc === document) { try { var pw = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, lv = pw[vm[1]]; if (typeof lv === 'string') { var lu = new URL(lv, url).href; if (ok(lu)) return lu; } } catch (e) { } } // 지금 열린 페이지면 스크립트가 만든 값을 바로
+        if (doc === document) { try { var pw = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, lv = pw[vm[1]]; if (typeof lv === 'string') { var lu = new URL(lv, url).href; if (ok(lu, true)) return lu; } } catch (e) { } } // 지금 열린 페이지면 스크립트가 만든 값을 바로
         var am = src.match(new RegExp('(?:^|[^\\w$.])' + vm[1].replace(/\$/g, '\\$') + "\\s*=\\s*['\"]([^'\"]+)['\"]"));
-        if (am) { try { var vu = new URL(am[1], url).href; if (ok(vu)) return vu; } catch (e) { } }
+        if (am) { try { var vu = new URL(am[1], url).href; if (ok(vu, true)) return vu; } catch (e) { } }
       }
       [].forEach.call(doc.querySelectorAll('a[href]'), function (a) { try { inDom[new URL(a.getAttribute('href'), url).href.replace(/\.html?$/i, '')] = 1; } catch (e) { } });
       (src.match(/['"](?:https?:)?\/[^'"\s<>]+['"]/g) || []).forEach(function (s) {
