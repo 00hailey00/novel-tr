@@ -229,7 +229,7 @@
     });
     // 글자 없이 그림만 있는 '다음 페이지' 버튼(360xs 등): 본문 뒤의 그림 링크 중 같은 작품 폴더의 것. '이 화가 안 끝났다'는 안내나 페이지 표시가 있을 때만.
     // 이런 버튼은 페이지의 스크립트가 주소를 넣는 경우가 많아서(받아 온 HTML의 주소는 엉뚱한 곳), pageImg 표시를 해 두고 prefetch가 진짜로 열어 다시 읽음
-    var btxt = body.textContent || '', note = CONTRX.test(btxt), ended = /本章[节節]?(已?完结|完結|完)[)）。]|本章完/.test(btxt), pageImg = false, next0 = next;
+    var btxt = body.textContent || '', note = CONTRX.test(btxt), ended = /本章[节節]?(已?完结|完結|完)[)）。]|本章完/.test(btxt), pageImg = false, pageMiss = false, next0 = next;
     if (!np && !ended && (note || (pg && !nc))) np = scriptNext(doc, url); // 버튼 주소를 스크립트 안에 숨긴 사이트(360xs): 스크립트에서 찾음
     if (!np && !ended && (note || (pg && !nc))) { // 마지막 페이지('本章节完结', '下一章' 링크가 있음)에서는 찾지 않음
       var dir = workId(url);
@@ -246,10 +246,13 @@
       if (!part) part = [pg ? pg.n : 1, pg && pg.m ? pg.m : (pg ? pg.n : 1) + 1];
       if (part[0] >= part[1]) part[1] = part[0] + 1;
       if (!(pg && pg.m)) part.open = 1; // 전체 페이지 수를 모름
+    } else if (note && !ended) { // 사이트는 '이 화가 안 끝났다'고 하는데 다음 페이지 주소를 못 찾음: 마지막 페이지로 치지 않고, 다음 화로 건너뛰지도 않음
+      var pn0 = pg ? pg.n : 1; part = [pn0, pn0 + 1]; part.open = 1; next = null; pageMiss = true;
+      console.warn('[novel-tr] 이 화는 다음 페이지가 있는데 주소를 못 찾았어요:', url);
     } else if (!part && pg && pg.n > 1) part = [pg.n, pg.m || pg.n]; // 마지막 페이지
     var ls = liftFor(url, t0.replace(/\s*[(（]\s*\d{1,2}\s*\/\s*\d{1,2}\s*[)）]\s*$/, '').replace(PGRX, ''), lines(body).filter(function (l) { return !(l.length < 60 && (CONTRX.test(l) || /阅读模式|閱讀模式/.test(l))); }));
     return { url: url, part: part, title: ls.t, lines: ls.L, links: cands.filter(function (c) { return c.t; }).slice(0, 120),
-      next: next, prev: findLink(doc, url, 'prev', cands), pageImg: pageImg && next === np, next0: next0 };
+      next: next, prev: findLink(doc, url, 'prev', cands), pageImg: pageImg && next === np, next0: next0, pageMiss: pageMiss };
   }
   // 제목 끝의 페이지 표시: (第2页) (2/3页) 第2页 (2页) 등 → {n: 2, m: 3 또는 없음}
   // p,a,c,k,e,d 꼴로 감싼 스크립트(흔한 자바스크립트 압축기)를 실행하지 않고 풀어서 글자로
@@ -269,15 +272,25 @@
       var src = [].map.call(doc.querySelectorAll('script:not([src])'), function (x) { return x.textContent; }).join('\n') + '\n' +
         [].map.call(doc.querySelectorAll('[onerror],[onload],[onclick]'), function (x) { return (x.getAttribute('onerror') || '') + (x.getAttribute('onload') || '') + (x.getAttribute('onclick') || ''); }).join('\n');
       src += '\n' + unpackJs(src);
-      var dir = workId(url), inDom = {}, got = {};
+      var dir = workId(url), inDom = {}, got = {}, self = url.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
+      var ok = function (u) { var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, ''); return u.indexOf(dir) === 0 && !/\/$/.test(u) && k !== self && !/\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u); };
+      // 1) 버튼이 실제로 가는 곳: 'location.href = 변수' 의 그 변수에 넣은 주소 (360xs: location.href = ___XSXSXS)
+      var vm, vre = /location(?:\.href)?\s*=\s*([A-Za-z_$][\w$]*)\s*[;\n}]/g;
+      while ((vm = vre.exec(src))) {
+        if (doc === document) { try { var pw = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window, lv = pw[vm[1]]; if (typeof lv === 'string') { var lu = new URL(lv, url).href; if (ok(lu)) return lu; } } catch (e) { } } // 지금 열린 페이지면 스크립트가 만든 값을 바로
+        var am = src.match(new RegExp('(?:^|[^\\w$.])' + vm[1].replace(/\$/g, '\\$') + "\\s*=\\s*['\"]([^'\"]+)['\"]"));
+        if (am) { try { var vu = new URL(am[1], url).href; if (ok(vu)) return vu; } catch (e) { } }
+      }
       [].forEach.call(doc.querySelectorAll('a[href]'), function (a) { try { inDom[new URL(a.getAttribute('href'), url).href.replace(/\.html?$/i, '')] = 1; } catch (e) { } });
       (src.match(/['"](?:https?:)?\/[^'"\s<>]+['"]/g) || []).forEach(function (s) {
         var u; try { u = new URL(s.slice(1, -1), url).href; } catch (e) { return; }
         var k = u.replace(/[?#].*$/, '').replace(/\.html?$/i, '');
-        if (u.indexOf(dir) !== 0 || /\/$/.test(u) || k === url.replace(/[?#].*$/, '').replace(/\.html?$/i, '') || inDom[k] || /\.(js|css|png|jpe?g|gif|webp|php)(\?|$)/i.test(u)) return;
+        if (!ok(u) || inDom[k]) return;
         if (!got[k] || /\.html?$/i.test(u)) got[k] = u; // 같은 주소면 .html이 붙은 쪽
       });
-      var ks = Object.keys(got); return ks.length === 1 ? got[ks[0]] : null;
+      var ks = Object.keys(got);
+      if (ks.length !== 1) console.warn('[novel-tr] 다음 페이지 주소를 스크립트에서 하나로 못 골랐어요:', url, ks.map(function (k) { return got[k]; }));
+      return ks.length === 1 ? got[ks[0]] : null;
     } catch (e) { return null; }
   }
   // '이 화는 다음 페이지에 이어짐' 안내 (本章节未完结，点击下一页翻页继续阅读 등)

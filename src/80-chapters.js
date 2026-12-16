@@ -318,6 +318,11 @@
   function updateTail() {
     var L = lastItem(); tail.innerHTML = '';
     if (!L || !L.done) return;
+    if (!L.ch.next && L.ch.pageMiss) { // 사이트가 '이어짐'이라고 했는데 다음 페이지 주소를 못 찾음
+      tail.appendChild(el('div', null, '이 화는 다음 페이지가 더 있는데, 그 주소를 찾지 못했어요.'));
+      var po = el('button', 'btn pri', '이 페이지를 원본으로 열어 이어 번역'); po.dataset.act = 'openReal'; po.dataset.u = L.ch.url; tail.appendChild(po);
+      var pp = el('button', 'btn', '다음 페이지 링크 고르기'); pp.dataset.act = 'pick'; pp.dataset.k = 'next'; pp.style.marginLeft = '8px'; tail.appendChild(pp); return;
+    }
     if (!L.ch.next) {
       tail.appendChild(el('div', null, '다음 화 링크를 자동으로 찾지 못했어요.'));
       var pb = el('button', 'btn pri', '다음 화 링크 고르기'); pb.dataset.act = 'pick'; pb.dataset.k = 'next'; tail.appendChild(pb); return;
@@ -392,6 +397,7 @@
   }
   async function appendNext() {
     var L = lastItem();
+    if (L && L.ch.pageMiss && !L.ch.next) { updateTail(); return null; } // 다음 페이지를 못 찾은 화: 목차의 다음 화로 건너뛰지 않음
     if (L && (L.done || L.skipped) && !appending && (!L.ch.next || L.isLast) && !L._tocTried) { // 링크가 없거나 '마지막 화'로 봤으면 목차로 한 번 확인
       L._tocTried = 1; var tn = await tocNext(L);
       if (tn) { L.ch.next = tn; L.isLast = false; L.forceNext = true; L.nextP = null; L.ch.guessed = 0; }
