@@ -46,7 +46,7 @@
     '.ib:active,.nb:active,.btn:active,.pn button:active,.tile:active,.row:active{transform:scale(.95)}',
     '.bot{bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent);transform:translate3d(0,105%,0)}',
     '.app.ui .top,.app.ui .bot{transform:translate3d(0,0,0)}',
-    '.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}',
+    '.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}',
     '.nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:16px;font-size:11.5px;color:var(--mut);transition:transform .12s}',
     '.nb svg{width:24px;height:24px;color:var(--fg)}',
     '.nb.nx{background:var(--ac);color:#fff}.nb.nx svg{color:#fff}',

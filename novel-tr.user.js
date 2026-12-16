@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.7
+// @version      2.3.8
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1167,6 +1167,8 @@
 
   var I = {
     lib: '<svg viewBox="0 0 24 24"><path d="M4 19V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14M9 19V7h4v12M14 19l2.5-13.5 3.9.7L18 20"/><path d="M3 20h18"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    fullx: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
     toc: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
     prev: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
     next: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
@@ -1235,7 +1237,7 @@
     '.ib:active,.nb:active,.btn:active,.pn button:active,.tile:active,.row:active{transform:scale(.95)}',
     '.bot{bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent);transform:translate3d(0,105%,0)}',
     '.app.ui .top,.app.ui .bot{transform:translate3d(0,0,0)}',
-    '.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}',
+    '.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}',
     '.nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:16px;font-size:11.5px;color:var(--mut);transition:transform .12s}',
     '.nb svg{width:24px;height:24px;color:var(--fg)}',
     '.nb.nx{background:var(--ac);color:#fff}.nb.nx svg{color:#fff}',
@@ -1435,7 +1437,8 @@
     '<button class="ib" data-act="toc" aria-label="\ubaa9\ucc28">' + I.toc + '</button></header>' +
     '<div class="bot">' +
     '<nav class="btns"><button class="nb" data-act="prev">' + I.prev + '\uc774\uc804 \ud654</button><button class="nb" data-act="aa">' + I.aa + '\ubcf4\uae30</button>' +
-    '<button class="nb" data-act="toc">' + I.toc + '\ubaa9\ucc28</button><button class="nb nx" data-act="next">' + I.next + '\ub2e4\uc74c \ud654</button></nav></div>' +
+    '<button class="nb" data-act="toc">' + I.toc + '\ubaa9\ucc28</button><button class="nb fsb" data-act="fs">' + I.full + '\uc804\uccb4\ud654\uba74</button>' +
+    '<button class="nb nx" data-act="next">' + I.next + '\ub2e4\uc74c \ud654</button></nav></div>' +
     '<div class="pg"><div class="ph"><button class="ib" data-act="pgClose" aria-label="\ub2eb\uae30">' + I.back + '</button><h3></h3><button class="ed" data-act="libEdit">\ud3b8\uc9d1</button></div><div class="pb"></div></div>' +
     '<div class="scrim" data-act="close"></div><div class="pn"></div><div class="toast"></div></div>';
   var $ = function (q) { return root.querySelector(q); };
@@ -3299,6 +3302,7 @@
   // ===================== \ub3d9\uc791 =====================
   async function act(name, t) {
     buzz();
+    if (name === 'fs') { toggleFs(); return; } // \ud0ed\ud55c \uadf8 \uc21c\uac04\uc5d0 \ubc14\ub85c \ubd88\ub7ec\uc57c \ube0c\ub77c\uc6b0\uc800\uac00 \ud5c8\ub77d\ud568 (\uae30\ub2e4\ub9bc \uc5c6\uc774)
     if (name === 'aa') { app.classList.contains('sheet') ? closeSheet() : openSheet(); return; }
     if (name === 'close') { closeSheet(); return; }
     if (name === 'lib') { renderLib(); return; }
@@ -3576,6 +3580,23 @@
     if (e.key === 'Enter' && tg && tg.classList && tg.classList.contains('namein') && workId0) { e.preventDefault(); tg._done = 1; renameWork(workId0, tg); }
     if (e.key === 'Escape' && tg && tg.classList && tg.classList.contains('namein') && workId0) { e.preventDefault(); tg._done = 1; openWork(workId0); }
   }, true);
+  // ---- \uc804\uccb4\ud654\uba74: \uc8fc\uc18c\ucc3d\uacfc \uc704\ucabd \uc0c1\ud0dc \ub9c9\ub300\uae4c\uc9c0 \uc228\uae40 (Fullscreen API). \ubc88\uc5ed \ud654\uba74\uc740 <html> \uc548\uc758 \uace0\uc815 \ub808\uc774\uc5b4\ub77c \uc804\uccb4\ud654\uba74\uc5d0\uc11c\ub3c4 \uadf8\ub300\ub85c \ubcf4\uc784 ----
+  function fsOn() { return !!(document.fullscreenElement || document.mozFullScreenElement); }
+  function fsFail(e) { console.error('[novel-tr] \uc804\uccb4\ud654\uba74 \uc804\ud658 \uc2e4\ud328:', e); toast('\uc804\uccb4\ud654\uba74\uc744 \ubc14\uafb8\uc9c0 \ubabb\ud588\uc5b4\uc694'); }
+  function toggleFs() {
+    var de = document.documentElement, r;
+    try {
+      if (fsOn()) r = (document.exitFullscreen || document.mozCancelFullScreen).call(document);
+      else r = (de.requestFullscreen || de.mozRequestFullScreen).call(de, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(fsFail);
+    } catch (e) { fsFail(e); }
+  }
+  function fsSync() { // \ubc84\ud2bc \ubaa8\uc591\uc744 \uc9c0\uae08 \uc0c1\ud0dc\ub300\ub85c (\ub4a4\ub85c \uac00\uae30 \ub4f1\uc73c\ub85c \ud480\ub838\uc744 \ub54c\ub3c4)
+    var b = root.querySelector('.fsb'); if (!b) return;
+    var on = fsOn(); b.innerHTML = (on ? I.fullx + '\uae30\ubcf8 \ud654\uba74' : I.full + '\uc804\uccb4\ud654\uba74'); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('mozfullscreenchange', fsSync);
+  if (!(document.documentElement.requestFullscreen || document.documentElement.mozRequestFullScreen)) { var fb0 = root.querySelector('.fsb'); if (fb0) fb0.disabled = true; }
   function unpress() { [].forEach.call(root.querySelectorAll('.press'), function (n) { n.classList.remove('press'); }); }
   function fire(e) {
     var t = actTarget(e);

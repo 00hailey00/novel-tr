@@ -1,6 +1,7 @@
   // ===================== 동작 =====================
   async function act(name, t) {
     buzz();
+    if (name === 'fs') { toggleFs(); return; } // 탭한 그 순간에 바로 불러야 브라우저가 허락함 (기다림 없이)
     if (name === 'aa') { app.classList.contains('sheet') ? closeSheet() : openSheet(); return; }
     if (name === 'close') { closeSheet(); return; }
     if (name === 'lib') { renderLib(); return; }

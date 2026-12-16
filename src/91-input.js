@@ -36,6 +36,23 @@
     if (e.key === 'Enter' && tg && tg.classList && tg.classList.contains('namein') && workId0) { e.preventDefault(); tg._done = 1; renameWork(workId0, tg); }
     if (e.key === 'Escape' && tg && tg.classList && tg.classList.contains('namein') && workId0) { e.preventDefault(); tg._done = 1; openWork(workId0); }
   }, true);
+  // ---- 전체화면: 주소창과 위쪽 상태 막대까지 숨김 (Fullscreen API). 번역 화면은 <html> 안의 고정 레이어라 전체화면에서도 그대로 보임 ----
+  function fsOn() { return !!(document.fullscreenElement || document.mozFullScreenElement); }
+  function fsFail(e) { console.error('[novel-tr] 전체화면 전환 실패:', e); toast('전체화면을 바꾸지 못했어요'); }
+  function toggleFs() {
+    var de = document.documentElement, r;
+    try {
+      if (fsOn()) r = (document.exitFullscreen || document.mozCancelFullScreen).call(document);
+      else r = (de.requestFullscreen || de.mozRequestFullScreen).call(de, { navigationUI: 'hide' });
+      if (r && r.catch) r.catch(fsFail);
+    } catch (e) { fsFail(e); }
+  }
+  function fsSync() { // 버튼 모양을 지금 상태대로 (뒤로 가기 등으로 풀렸을 때도)
+    var b = root.querySelector('.fsb'); if (!b) return;
+    var on = fsOn(); b.innerHTML = (on ? I.fullx + '기본 화면' : I.full + '전체화면'); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('mozfullscreenchange', fsSync);
+  if (!(document.documentElement.requestFullscreen || document.documentElement.mozRequestFullScreen)) { var fb0 = root.querySelector('.fsb'); if (fb0) fb0.disabled = true; }
   function unpress() { [].forEach.call(root.querySelectorAll('.press'), function (n) { n.classList.remove('press'); }); }
   function fire(e) {
     var t = actTarget(e);
