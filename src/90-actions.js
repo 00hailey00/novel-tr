@@ -168,6 +168,10 @@
     if (name === 'openReal') { // 이 탭에서 원본 페이지를 직접 열고(사이트 스크립트·인증 통과) 거기서 다시 번역
       location.href = String(t.dataset.u).split('#')[0] + '#nvtr' + Date.now(); return;
     }
+    if (name === 'cfPass') { // 목차 페이지를 새 탭으로 열어 사람인지 확인을 통과하게 함. 돌아오면 목차를 다시 불러옴
+      cfWait = true; var cw = window.open(String(t.dataset.u).split('#')[0], '_blank'); if (cw) { try { cw.opener = null; } catch (e) { } }
+      return;
+    }
     if (name === 'openSrc') { // 이 화의 원본 페이지를 새 탭에서 그대로 (읽던 번역 화면은 그대로 둠)
       var sw = window.open(String(t.dataset.u).split('#')[0], '_blank'); // 'noopener'를 주면 항상 null이 돌아와 막힘과 구분이 안 됨
       if (sw) { try { sw.opener = null; } catch (e) { } } else location.href = String(t.dataset.u).split('#')[0]; // 새 탭이 막히면 이 탭에서

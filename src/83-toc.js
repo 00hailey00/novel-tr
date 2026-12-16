@@ -1,5 +1,5 @@
   // ===================== 목차 =====================
-  var tocMem = {}, tocNoSub = [], tocLoad = {}, tocProg = {}, tocGen = 0;
+  var tocMem = {}, tocNoSub = [], tocLoad = {}, tocProg = {}, tocGen = 0, cfWait = false;
   // 목차 불러오기는 작품마다 한 번만: 작품을 열 때 미리 시작해 두고, 목차를 열면 이미 하던 걸 이어서 기다림 (처음부터 다시 받지 않게)
   function tocGet(tu, chUrl) {
     if (tocMem[tu] && tocMem[tu].length) return Promise.resolve(tocMem[tu]);
@@ -159,7 +159,7 @@
     try { doc = await getDoc(tocUrl); } catch (e) { err0 = e; } // 403 등으로 막히면: 숨은 창으로 직접 열거나 화 페이지의 '화 고르기'로
     if (!doc) {
       if (chUrl) { try { var cd0 = await getDoc(chUrl); if (parseToc(cd0, chUrl, chUrl, true).length >= 3 && cd0.querySelector('select option')) { doc = cd0; base = tocUrl = chUrl; } } catch (e) { } }
-      if (!doc) { doc = await getTocLive(tocUrl, chUrl); live = true; }
+      if (!doc && !(err0 && err0.cf)) { doc = await getTocLive(tocUrl, chUrl); live = true; } // 사람인지 확인 화면은 숨은 창으로 못 넘기니 기다리지 않음
       if (!doc) throw err0 || new Error('목차 페이지를 열지 못했어요');
     }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var md = await madaraToc(doc, tocUrl); if (md) doc = md; }
@@ -381,10 +381,10 @@
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '제목 없는 화' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +
         (isCur ? '<span class="bdg">읽는 중</span>' : tr ? '<span class="bdg">번역됨</span>' : '') + '</button>';
     });
-    if (noSite && !list.length) { pgB.innerHTML = '<div class="empty">' + (tocErr ? '목차를 불러오지 못했어요.<br>' + esc(tocErr.message) : '목차에서 화 목록을 찾지 못했어요.') + '</div><button class="btn pri" style="display:flex;margin:0 auto" data-act="pick" data-k="toc">다른 목차 링크 고르기</button>'; return; }
+    if (noSite && !list.length) { pgB.innerHTML = '<div class="empty">' + (tocErr && tocErr.cf ? '사이트가 사람인지 확인을 요구해서 목차를 못 가져왔어요.<br>사이트에서 확인을 통과하고 돌아오면 다시 불러와요.</div><button class="btn pri" style="display:flex;margin:0 auto 10px" data-act="cfPass" data-u="' + esc(tocUrl) + '">사이트에서 확인하기</button><div style="display:none">' : tocErr ? '목차를 불러오지 못했어요.<br>' + esc(tocErr.message) : '목차에서 화 목록을 찾지 못했어요.') + '</div><button class="btn pri" style="display:flex;margin:0 auto" data-act="pick" data-k="toc">다른 목차 링크 고르기</button>'; return; }
     pgB.innerHTML = '<div class="tochd"><div class="tst"><b>' + list.length + '화</b><span>읽음 ' + readN + '</span><span>번역 ' + trN + '</span><button class="trf ml" data-act="search">' + I.search + '검색</button><button class="trf" data-act="tocRefresh">' + I.redo + '새로고침</button></div>' +
       '<div class="seg tj"><button data-act="tocTop" aria-label="처음으로">' + I.up + '</button><button data-act="tocCur">읽던 곳</button><button data-act="tocLastTr">번역 끝</button><button data-act="tocEnd" aria-label="최신 화로">' + I.down + '</button></div></div>' +
-      (noSite ? '<p class="tgap">' + (tocErr ? '사이트가 목차를 열어 주지 않아서(' + esc(String(tocErr.message).replace(/^페이지 불러오기 실패\s*/, '오류 ')) + ') 번역해 둔 화만 보여요. 잠시 뒤 새로고침해 보세요. ' : '사이트 목차를 읽지 못해서 번역해 둔 화만 보여요. ') + '<button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="pick" data-k="toc">목차 링크 고르기</button></p>' : '') +
+      (noSite ? '<p class="tgap">' + (tocErr && tocErr.cf ? '사이트가 사람인지 확인을 요구해서 목차를 못 가져왔어요. 번역해 둔 화만 보여요. <button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="cfPass" data-u="' + esc(tocUrl) + '">사이트에서 확인하기</button> 확인을 통과하고 이 화면으로 돌아오면 목차를 다시 불러와요. ' : tocErr ? '사이트가 목차를 열어 주지 않아서(' + esc(String(tocErr.message).replace(/^페이지 불러오기 실패\s*/, '오류 ')) + ') 번역해 둔 화만 보여요. 잠시 뒤 새로고침해 보세요. ' : '사이트 목차를 읽지 못해서 번역해 둔 화만 보여요. ') + '<button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="pick" data-k="toc">목차 링크 고르기</button></p>' : '') +
       (gap ? '<p class="tgap">' + gap[0] + (gap[1] > gap[0] ? '~' + gap[1] : '') + '화는 사이트 목차에 없어요</p>' : '') +
       (noSub.length > 2 ? '<button class="tsub" data-act="subFind">원본에서 소제목 찾기 (' + noSub.length + '화)</button>' : '') + rows.join('');
     tocNoSub = noSub; idxFlush();

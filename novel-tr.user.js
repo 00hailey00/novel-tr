@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.7
+// @version      2.4.8
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -371,15 +371,28 @@
     var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { ac && ac.abort(); }, 20000);
     try {
       var r = await fetch(u, { credentials: 'include', redirect: 'follow', signal: ac && ac.signal });
-      return { status: r.status, response: await r.arrayBuffer(), responseHeaders: 'content-type: ' + (r.headers.get('content-type') || '') };
+      return { status: r.status, response: await r.arrayBuffer(), responseHeaders: 'content-type: ' + (r.headers.get('content-type') || '') + '\ncf-mitigated: ' + (r.headers.get('cf-mitigated') || '') + '\nserver: ' + (r.headers.get('server') || '') };
     } finally { clearTimeout(tm); }
+  }
+  // \ud074\ub77c\uc6b0\ub4dc\ud50c\ub808\uc5b4 \uac19\uc740 '\uc0ac\ub78c\uc778\uc9c0 \ud655\uc778' \ud654\uba74\uc73c\ub85c \ub9c9\ud798: \uc0ac\uc774\ud2b8\ub97c \ube0c\ub77c\uc6b0\uc800\uc5d0\uc11c \uc9c1\uc811 \uc5f4\uc5b4 \ud655\uc778\uc744 \ud1b5\uacfc\ud574\uc57c \ud480\ub9bc (\uc228\uc740 \ucc3d\uc73c\ub85c\ub294 \ubabb \ub118\uae40)
+  function isChallenge(r) {
+    if (!r || (r.status !== 403 && r.status !== 503 && r.status !== 429)) return false;
+    var h = r.responseHeaders || '';
+    if (/cf-mitigated:\s*challenge/i.test(h)) return true;
+    var t = ''; try { t = new TextDecoder().decode((r.response || new ArrayBuffer(0)).slice(0, 30000)); } catch (e) { }
+    return /challenge-platform|cf-chl|cf_chl_opt|Just a moment\.\.\.|Enable JavaScript and cookies to continue|turnstile/i.test(t);
   }
   async function getDoc(u) {
     var r = null, same = false;
     try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
-    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) r = null; } catch (e) { r = null; } }
+    var r0 = null;
+    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
     if (!r) r = await gxhr({ method: 'GET', url: u, responseType: 'arraybuffer', timeout: 30000, headers: { Referer: location.href } });
-    if (r.status < 200 || r.status >= 300) throw new Error('\ud398\uc774\uc9c0 \ubd88\ub7ec\uc624\uae30 \uc2e4\ud328 ' + r.status);
+    if (r.status < 200 || r.status >= 300) {
+      var er = new Error('\ud398\uc774\uc9c0 \ubd88\ub7ec\uc624\uae30 \uc2e4\ud328 ' + r.status);
+      if (isChallenge(r) || (r0 && isChallenge(r0))) er.cf = true;
+      throw er;
+    }
     var buf = r.response;
     var m = (r.responseHeaders || '').match(/content-type:[^\n]*charset=([\w-]+)/i), cs = m && m[1];
     if (!cs) {
@@ -2647,7 +2660,7 @@
   }
 
   // ===================== \ubaa9\ucc28 =====================
-  var tocMem = {}, tocNoSub = [], tocLoad = {}, tocProg = {}, tocGen = 0;
+  var tocMem = {}, tocNoSub = [], tocLoad = {}, tocProg = {}, tocGen = 0, cfWait = false;
   // \ubaa9\ucc28 \ubd88\ub7ec\uc624\uae30\ub294 \uc791\ud488\ub9c8\ub2e4 \ud55c \ubc88\ub9cc: \uc791\ud488\uc744 \uc5f4 \ub54c \ubbf8\ub9ac \uc2dc\uc791\ud574 \ub450\uace0, \ubaa9\ucc28\ub97c \uc5f4\uba74 \uc774\ubbf8 \ud558\ub358 \uac78 \uc774\uc5b4\uc11c \uae30\ub2e4\ub9bc (\ucc98\uc74c\ubd80\ud130 \ub2e4\uc2dc \ubc1b\uc9c0 \uc54a\uac8c)
   function tocGet(tu, chUrl) {
     if (tocMem[tu] && tocMem[tu].length) return Promise.resolve(tocMem[tu]);
@@ -2807,7 +2820,7 @@
     try { doc = await getDoc(tocUrl); } catch (e) { err0 = e; } // 403 \ub4f1\uc73c\ub85c \ub9c9\ud788\uba74: \uc228\uc740 \ucc3d\uc73c\ub85c \uc9c1\uc811 \uc5f4\uac70\ub098 \ud654 \ud398\uc774\uc9c0\uc758 '\ud654 \uace0\ub974\uae30'\ub85c
     if (!doc) {
       if (chUrl) { try { var cd0 = await getDoc(chUrl); if (parseToc(cd0, chUrl, chUrl, true).length >= 3 && cd0.querySelector('select option')) { doc = cd0; base = tocUrl = chUrl; } } catch (e) { } }
-      if (!doc) { doc = await getTocLive(tocUrl, chUrl); live = true; }
+      if (!doc && !(err0 && err0.cf)) { doc = await getTocLive(tocUrl, chUrl); live = true; } // \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778 \ud654\uba74\uc740 \uc228\uc740 \ucc3d\uc73c\ub85c \ubabb \ub118\uae30\ub2c8 \uae30\ub2e4\ub9ac\uc9c0 \uc54a\uc74c
       if (!doc) throw err0 || new Error('\ubaa9\ucc28 \ud398\uc774\uc9c0\ub97c \uc5f4\uc9c0 \ubabb\ud588\uc5b4\uc694');
     }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var md = await madaraToc(doc, tocUrl); if (md) doc = md; }
@@ -3029,10 +3042,10 @@
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '\uc81c\ubaa9 \uc5c6\ub294 \ud654' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +
         (isCur ? '<span class="bdg">\uc77d\ub294 \uc911</span>' : tr ? '<span class="bdg">\ubc88\uc5ed\ub428</span>' : '') + '</button>';
     });
-    if (noSite && !list.length) { pgB.innerHTML = '<div class="empty">' + (tocErr ? '\ubaa9\ucc28\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc5b4\uc694.<br>' + esc(tocErr.message) : '\ubaa9\ucc28\uc5d0\uc11c \ud654 \ubaa9\ub85d\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694.') + '</div><button class="btn pri" style="display:flex;margin:0 auto" data-act="pick" data-k="toc">\ub2e4\ub978 \ubaa9\ucc28 \ub9c1\ud06c \uace0\ub974\uae30</button>'; return; }
+    if (noSite && !list.length) { pgB.innerHTML = '<div class="empty">' + (tocErr && tocErr.cf ? '\uc0ac\uc774\ud2b8\uac00 \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778\uc744 \uc694\uad6c\ud574\uc11c \ubaa9\ucc28\ub97c \ubabb \uac00\uc838\uc654\uc5b4\uc694.<br>\uc0ac\uc774\ud2b8\uc5d0\uc11c \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uace0 \ub3cc\uc544\uc624\uba74 \ub2e4\uc2dc \ubd88\ub7ec\uc640\uc694.</div><button class="btn pri" style="display:flex;margin:0 auto 10px" data-act="cfPass" data-u="' + esc(tocUrl) + '">\uc0ac\uc774\ud2b8\uc5d0\uc11c \ud655\uc778\ud558\uae30</button><div style="display:none">' : tocErr ? '\ubaa9\ucc28\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc5b4\uc694.<br>' + esc(tocErr.message) : '\ubaa9\ucc28\uc5d0\uc11c \ud654 \ubaa9\ub85d\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694.') + '</div><button class="btn pri" style="display:flex;margin:0 auto" data-act="pick" data-k="toc">\ub2e4\ub978 \ubaa9\ucc28 \ub9c1\ud06c \uace0\ub974\uae30</button>'; return; }
     pgB.innerHTML = '<div class="tochd"><div class="tst"><b>' + list.length + '\ud654</b><span>\uc77d\uc74c ' + readN + '</span><span>\ubc88\uc5ed ' + trN + '</span><button class="trf ml" data-act="search">' + I.search + '\uac80\uc0c9</button><button class="trf" data-act="tocRefresh">' + I.redo + '\uc0c8\ub85c\uace0\uce68</button></div>' +
       '<div class="seg tj"><button data-act="tocTop" aria-label="\ucc98\uc74c\uc73c\ub85c">' + I.up + '</button><button data-act="tocCur">\uc77d\ub358 \uacf3</button><button data-act="tocLastTr">\ubc88\uc5ed \ub05d</button><button data-act="tocEnd" aria-label="\ucd5c\uc2e0 \ud654\ub85c">' + I.down + '</button></div></div>' +
-      (noSite ? '<p class="tgap">' + (tocErr ? '\uc0ac\uc774\ud2b8\uac00 \ubaa9\ucc28\ub97c \uc5f4\uc5b4 \uc8fc\uc9c0 \uc54a\uc544\uc11c(' + esc(String(tocErr.message).replace(/^\ud398\uc774\uc9c0 \ubd88\ub7ec\uc624\uae30 \uc2e4\ud328\s*/, '\uc624\ub958 ')) + ') \ubc88\uc5ed\ud574 \ub454 \ud654\ub9cc \ubcf4\uc5ec\uc694. \uc7a0\uc2dc \ub4a4 \uc0c8\ub85c\uace0\uce68\ud574 \ubcf4\uc138\uc694. ' : '\uc0ac\uc774\ud2b8 \ubaa9\ucc28\ub97c \uc77d\uc9c0 \ubabb\ud574\uc11c \ubc88\uc5ed\ud574 \ub454 \ud654\ub9cc \ubcf4\uc5ec\uc694. ') + '<button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="pick" data-k="toc">\ubaa9\ucc28 \ub9c1\ud06c \uace0\ub974\uae30</button></p>' : '') +
+      (noSite ? '<p class="tgap">' + (tocErr && tocErr.cf ? '\uc0ac\uc774\ud2b8\uac00 \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778\uc744 \uc694\uad6c\ud574\uc11c \ubaa9\ucc28\ub97c \ubabb \uac00\uc838\uc654\uc5b4\uc694. \ubc88\uc5ed\ud574 \ub454 \ud654\ub9cc \ubcf4\uc5ec\uc694. <button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="cfPass" data-u="' + esc(tocUrl) + '">\uc0ac\uc774\ud2b8\uc5d0\uc11c \ud655\uc778\ud558\uae30</button> \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uace0 \uc774 \ud654\uba74\uc73c\ub85c \ub3cc\uc544\uc624\uba74 \ubaa9\ucc28\ub97c \ub2e4\uc2dc \ubd88\ub7ec\uc640\uc694. ' : tocErr ? '\uc0ac\uc774\ud2b8\uac00 \ubaa9\ucc28\ub97c \uc5f4\uc5b4 \uc8fc\uc9c0 \uc54a\uc544\uc11c(' + esc(String(tocErr.message).replace(/^\ud398\uc774\uc9c0 \ubd88\ub7ec\uc624\uae30 \uc2e4\ud328\s*/, '\uc624\ub958 ')) + ') \ubc88\uc5ed\ud574 \ub454 \ud654\ub9cc \ubcf4\uc5ec\uc694. \uc7a0\uc2dc \ub4a4 \uc0c8\ub85c\uace0\uce68\ud574 \ubcf4\uc138\uc694. ' : '\uc0ac\uc774\ud2b8 \ubaa9\ucc28\ub97c \uc77d\uc9c0 \ubabb\ud574\uc11c \ubc88\uc5ed\ud574 \ub454 \ud654\ub9cc \ubcf4\uc5ec\uc694. ') + '<button class="tsub" style="display:inline;width:auto;border:0;padding:0" data-act="pick" data-k="toc">\ubaa9\ucc28 \ub9c1\ud06c \uace0\ub974\uae30</button></p>' : '') +
       (gap ? '<p class="tgap">' + gap[0] + (gap[1] > gap[0] ? '~' + gap[1] : '') + '\ud654\ub294 \uc0ac\uc774\ud2b8 \ubaa9\ucc28\uc5d0 \uc5c6\uc5b4\uc694</p>' : '') +
       (noSub.length > 2 ? '<button class="tsub" data-act="subFind">\uc6d0\ubcf8\uc5d0\uc11c \uc18c\uc81c\ubaa9 \ucc3e\uae30 (' + noSub.length + '\ud654)</button>' : '') + rows.join('');
     tocNoSub = noSub; idxFlush();
@@ -3760,6 +3773,10 @@
     if (name === 'openReal') { // \uc774 \ud0ed\uc5d0\uc11c \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc9c1\uc811 \uc5f4\uace0(\uc0ac\uc774\ud2b8 \uc2a4\ud06c\ub9bd\ud2b8\u00b7\uc778\uc99d \ud1b5\uacfc) \uac70\uae30\uc11c \ub2e4\uc2dc \ubc88\uc5ed
       location.href = String(t.dataset.u).split('#')[0] + '#nvtr' + Date.now(); return;
     }
+    if (name === 'cfPass') { // \ubaa9\ucc28 \ud398\uc774\uc9c0\ub97c \uc0c8 \ud0ed\uc73c\ub85c \uc5f4\uc5b4 \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uac8c \ud568. \ub3cc\uc544\uc624\uba74 \ubaa9\ucc28\ub97c \ub2e4\uc2dc \ubd88\ub7ec\uc634
+      cfWait = true; var cw = window.open(String(t.dataset.u).split('#')[0], '_blank'); if (cw) { try { cw.opener = null; } catch (e) { } }
+      return;
+    }
     if (name === 'openSrc') { // \uc774 \ud654\uc758 \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc0c8 \ud0ed\uc5d0\uc11c \uadf8\ub300\ub85c (\uc77d\ub358 \ubc88\uc5ed \ud654\uba74\uc740 \uadf8\ub300\ub85c \ub460)
       var sw = window.open(String(t.dataset.u).split('#')[0], '_blank'); // 'noopener'\ub97c \uc8fc\uba74 \ud56d\uc0c1 null\uc774 \ub3cc\uc544\uc640 \ub9c9\ud798\uacfc \uad6c\ubd84\uc774 \uc548 \ub428
       if (sw) { try { sw.opener = null; } catch (e) { } } else location.href = String(t.dataset.u).split('#')[0]; // \uc0c8 \ud0ed\uc774 \ub9c9\ud788\uba74 \uc774 \ud0ed\uc5d0\uc11c
@@ -3993,6 +4010,7 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (syncPrefs()) { applyPrefs(); if (!prefs.pre) stopPre(); else kickPre(); }
+    if (cfWait) { cfWait = false; tocFail = {}; if (pageMode === 'toc') renderToc(); } // \uc0ac\uc774\ud2b8\uc5d0\uc11c \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778\uc744 \ud1b5\uacfc\ud558\uace0 \ub3cc\uc544\uc634
     chapters.forEach(function (it) {
       if (it.failed && /\uc124\uc815|\ud1a0\ud070/.test(it.sec.textContent) && cfg()) { delete pending[it.ch.url]; show(it.ch, it); }
       // \ud654\uba74\uc774 \uaebc\uc84c\ub2e4 \ucf1c\uc9c4 \uacbd\uc6b0: 2\ubd84 \ub118\uac8c \uc9c4\ud589\uc774 \uc5c6\ub358 \ubc88\uc5ed\uc740 \ubc14\ub85c \uc774\uc5b4\uc11c \ub2e4\uc2dc \uc2dc\ub3c4

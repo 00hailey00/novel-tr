@@ -307,15 +307,28 @@
     var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { ac && ac.abort(); }, 20000);
     try {
       var r = await fetch(u, { credentials: 'include', redirect: 'follow', signal: ac && ac.signal });
-      return { status: r.status, response: await r.arrayBuffer(), responseHeaders: 'content-type: ' + (r.headers.get('content-type') || '') };
+      return { status: r.status, response: await r.arrayBuffer(), responseHeaders: 'content-type: ' + (r.headers.get('content-type') || '') + '\ncf-mitigated: ' + (r.headers.get('cf-mitigated') || '') + '\nserver: ' + (r.headers.get('server') || '') };
     } finally { clearTimeout(tm); }
+  }
+  // 클라우드플레어 같은 '사람인지 확인' 화면으로 막힘: 사이트를 브라우저에서 직접 열어 확인을 통과해야 풀림 (숨은 창으로는 못 넘김)
+  function isChallenge(r) {
+    if (!r || (r.status !== 403 && r.status !== 503 && r.status !== 429)) return false;
+    var h = r.responseHeaders || '';
+    if (/cf-mitigated:\s*challenge/i.test(h)) return true;
+    var t = ''; try { t = new TextDecoder().decode((r.response || new ArrayBuffer(0)).slice(0, 30000)); } catch (e) { }
+    return /challenge-platform|cf-chl|cf_chl_opt|Just a moment\.\.\.|Enable JavaScript and cookies to continue|turnstile/i.test(t);
   }
   async function getDoc(u) {
     var r = null, same = false;
     try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
-    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) r = null; } catch (e) { r = null; } }
+    var r0 = null;
+    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
     if (!r) r = await gxhr({ method: 'GET', url: u, responseType: 'arraybuffer', timeout: 30000, headers: { Referer: location.href } });
-    if (r.status < 200 || r.status >= 300) throw new Error('페이지 불러오기 실패 ' + r.status);
+    if (r.status < 200 || r.status >= 300) {
+      var er = new Error('페이지 불러오기 실패 ' + r.status);
+      if (isChallenge(r) || (r0 && isChallenge(r0))) er.cf = true;
+      throw er;
+    }
     var buf = r.response;
     var m = (r.responseHeaders || '').match(/content-type:[^\n]*charset=([\w-]+)/i), cs = m && m[1];
     if (!cs) {
