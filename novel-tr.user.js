@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.5
+// @version      2.4.6
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1201,6 +1201,7 @@
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+    ext: '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     redo: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.3 5.7M4 4v7h7"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
@@ -2222,7 +2223,8 @@
       meta.remove();
       var row = el('div', 'endrow'), rt = el('button', 'mini'); rt.innerHTML = I.redo + '\uc774 \ud654 \ub2e4\uc2dc \ubc88\uc5ed'; rt.dataset.act = 'retrans'; rt._item = item;
       var fn = el('button', 'mini'); fn.innerHTML = I.user + '\uc778\ubb3c \uc774\ub984 \uad50\uc815'; fn.dataset.act = 'fixNames'; fn._item = item;
-      row.appendChild(rt); row.appendChild(fn); sec.appendChild(row);
+      var os = el('button', 'mini'); os.innerHTML = I.ext + '\uc6d0\ubcf8 \ud398\uc774\uc9c0 \uc5f4\uae30'; os.dataset.act = 'openSrc'; os.dataset.u = ch.url;
+      row.appendChild(rt); row.appendChild(fn); row.appendChild(os); sec.appendChild(row);
       if (ch.next && !ch.guessed) recordPattern(ch.url, ch.next);
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true, false, ch);
@@ -3731,6 +3733,11 @@
     }
     if (name === 'openReal') { // \uc774 \ud0ed\uc5d0\uc11c \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc9c1\uc811 \uc5f4\uace0(\uc0ac\uc774\ud2b8 \uc2a4\ud06c\ub9bd\ud2b8\u00b7\uc778\uc99d \ud1b5\uacfc) \uac70\uae30\uc11c \ub2e4\uc2dc \ubc88\uc5ed
       location.href = String(t.dataset.u).split('#')[0] + '#nvtr' + Date.now(); return;
+    }
+    if (name === 'openSrc') { // \uc774 \ud654\uc758 \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc0c8 \ud0ed\uc5d0\uc11c \uadf8\ub300\ub85c (\uc77d\ub358 \ubc88\uc5ed \ud654\uba74\uc740 \uadf8\ub300\ub85c \ub460)
+      var sw = window.open(String(t.dataset.u).split('#')[0], '_blank'); // 'noopener'\ub97c \uc8fc\uba74 \ud56d\uc0c1 null\uc774 \ub3cc\uc544\uc640 \ub9c9\ud798\uacfc \uad6c\ubd84\uc774 \uc548 \ub428
+      if (sw) { try { sw.opener = null; } catch (e) { } } else location.href = String(t.dataset.u).split('#')[0]; // \uc0c8 \ud0ed\uc774 \ub9c9\ud788\uba74 \uc774 \ud0ed\uc5d0\uc11c
+      return;
     }
     if (name === 'openPlain') { // \ubc88\uc5ed \ud654\uba74 \uc5c6\uc774 \uc6d0\ubcf8 \ud398\uc774\uc9c0 \uadf8\ub300\ub85c (\uac70\uae30 \uc788\ub294 \ub2e4\uc74c \ud654 \ubc84\ud2bc\uc744 \ub204\ub978 \ub4a4 '\ubc88\uc5ed'\uc73c\ub85c \ub2e4\uc2dc \ub4e4\uc5b4\uc624\uba74 \ub428)
       location.href = String(t.dataset.u).split('#')[0]; return;

@@ -285,7 +285,8 @@
       meta.remove();
       var row = el('div', 'endrow'), rt = el('button', 'mini'); rt.innerHTML = I.redo + '이 화 다시 번역'; rt.dataset.act = 'retrans'; rt._item = item;
       var fn = el('button', 'mini'); fn.innerHTML = I.user + '인물 이름 교정'; fn.dataset.act = 'fixNames'; fn._item = item;
-      row.appendChild(rt); row.appendChild(fn); sec.appendChild(row);
+      var os = el('button', 'mini'); os.innerHTML = I.ext + '원본 페이지 열기'; os.dataset.act = 'openSrc'; os.dataset.u = ch.url;
+      row.appendChild(rt); row.appendChild(fn); row.appendChild(os); sec.appendChild(row);
       if (ch.next && !ch.guessed) recordPattern(ch.url, ch.next);
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true, false, ch);
