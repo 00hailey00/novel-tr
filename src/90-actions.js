@@ -21,7 +21,7 @@
     if (name === 'libDel') { // 서재에서 지우면 그 작품의 저장된 번역도 함께 지워서 저장 공간을 비움
       var L = libAll(), did = t.dataset.id; delete L[did]; gset('lib', L);
       var IX = cIndex(), nDel = 0; Object.keys(IX).forEach(function (k) { if (IX[k].w === did) { delete IX[k]; gdel('c:' + k); nDel++; } }); if (nDel) cidxSave(IX);
-      tocMem = {}; closeSheet(); renderLibBody(); toast(nDel ? '서재에서 지웠어요 (번역 ' + nDel + '화도 지웠어요)' : '서재에서 지웠어요'); return;
+      tocReset(); closeSheet(); renderLibBody(); toast(nDel ? '서재에서 지웠어요 (번역 ' + nDel + '화도 지웠어요)' : '서재에서 지웠어요'); return;
     }
     if (name === 'libDelAsk') { // 실수 방지: 한 번 더 눌러야 지움
       if (t.classList.contains('sure')) { act('libDel', t); return; }
@@ -46,7 +46,7 @@
     if (name === 'tagDel') { var L3 = libAll(), w3 = L3[t.dataset.id]; if (w3 && w3.tags) { w3.tags = w3.tags.filter(function (x) { return x !== t.dataset.tag; }); gset('lib', L3); renderLibBody(); openWork(t.dataset.id); } return; }
     if (name === 'open') { openChapter(t.dataset.u, pageMode === 'lib' ? 'lib' : 'toc'); return; }
     if (name === 'tocRefresh') { // 지금 화 페이지를 다시 읽어 그 페이지의 목차 링크로 (작품을 잘못 합쳐 다른 작품의 목차가 걸려 있어도 제자리로)
-      tocMem = {}; pgB.innerHTML = '<div class="spin">목차 불러오는 중</div>';
+      tocReset(); pgB.innerHTML = '<div class="spin">목차 불러오는 중</div>';
       var tit = chapters[curIndex()] || lastItem();
       if (tit) { try { var fr = await prefetch(tit.ch.url, 0); if (fr && !fr.err && fr.toc) { tit.ch.toc = fr.toc; if (fr.book) tit.ch.book = fr.book; } } catch (e) { } }
       renderToc(); return;

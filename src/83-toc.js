@@ -1,5 +1,19 @@
   // ===================== 목차 =====================
-  var tocMem = {}, tocNoSub = [];
+  var tocMem = {}, tocNoSub = [], tocLoad = {}, tocProg = {}, tocGen = 0;
+  // 목차 불러오기는 작품마다 한 번만: 작품을 열 때 미리 시작해 두고, 목차를 열면 이미 하던 걸 이어서 기다림 (처음부터 다시 받지 않게)
+  function tocGet(tu, chUrl) {
+    if (tocMem[tu] && tocMem[tu].length) return Promise.resolve(tocMem[tu]);
+    if (tocLoad[tu]) return tocLoad[tu];
+    var g = tocGen;
+    var p = tocLoad[tu] = loadToc(tu, chUrl, function (pn, cn) { if (g === tocGen) tocProg[tu] = [pn, cn]; }).then(function (list) {
+      if (g !== tocGen) return list; // 그사이 목차 새로고침 등으로 비웠으면 결과를 기억하지 않음
+      delete tocLoad[tu]; delete tocProg[tu];
+      if (list && list.length) { tocMem[tu] = list; try { chapters.forEach(fixNav); updateTail(); } catch (e) { } }
+      return list;
+    }, function (e) { if (g === tocGen) { delete tocLoad[tu]; delete tocProg[tu]; } throw e; }); // 실패는 기억하지 않음 (목차를 열면 다시 시도)
+    return p;
+  }
+  function tocReset() { tocGen++; tocMem = {}; tocLoad = {}; tocProg = {}; }
   // 예전에 번호만으로 저장된 화 제목: 원본 페이지를 다시 읽어 소제목을 찾고, 찾은 것만 한 번에 번역해 채움
   async function findSubtitles() {
     var list = tocNoSub.slice(0, 80), found = [], done = 0;
@@ -289,8 +303,10 @@
     pgB.innerHTML = '<div class="spin">목차 불러오는 중</div>';
     var list = tocMem[tocUrl], tocErr = null;
     if (!list) {
-      try { list = await loadToc(tocUrl, it.ch.url, function (pn, cn) { var sp = pgB.querySelector('.spin'); if (sp) sp.textContent = '목차 불러오는 중 (' + pn + '쪽, ' + cn + '화)'; }); tocMem[tocUrl] = list; }
-      catch (e) { tocErr = e; list = []; } // 사이트가 막아도 번역해 둔 화로 목차를 만듦 (아래 '끼워 넣기'). 실패한 목록은 기억하지 않음
+      var piv = setInterval(function () { var pr = tocProg[tocUrl], sp = pgB.querySelector('.spin'); if (pr && sp) sp.textContent = '목차 불러오는 중 (' + pr[0] + '쪽, ' + pr[1] + '화)'; }, 300);
+      try { list = (await tocGet(tocUrl, it.ch.url)) || []; }
+      catch (e) { tocErr = e; list = []; }
+      finally { clearInterval(piv); } // 사이트가 막아도 번역해 둔 화로 목차를 만듦 (아래 '끼워 넣기'). 실패한 목록은 기억하지 않음
     }
     if (pageMode !== 'toc') return;
     var noSite = !list.length; // 사이트 목차를 못 읽으면 읽고 번역해 둔 화로만 목차를 만듦 (아래 '끼워 넣기'가 채움)

@@ -354,7 +354,7 @@
   function ensureToc(it) {
     var tu = tocUrlOf(it); if (!tu || tocMem[tu] || tocLoading[tu] || tocFail[tu]) return;
     tocLoading[tu] = 1;
-    loadToc(tu, it.ch.url).then(function (list) { if (list && list.length) { tocMem[tu] = list; chapters.forEach(fixNav); updateTail(); } else tocFail[tu] = 1; })
+    tocGet(tu, it.ch.url).then(function (list) { if (!list || !list.length) tocFail[tu] = 1; })
       .catch(function () { tocFail[tu] = 1; }).then(function () { tocLoading[tu] = 0; });
   }
   // 목차에서 이 화의 자리: 주소로, 없으면 제목으로 (합본은 제목 전체로, 보통 목차는 화 번호로). alt: 번역된 제목 등 다른 제목
@@ -389,7 +389,7 @@
   async function tocNext(it) {
     var tu = it.ch.toc || ((libAll()[it.ch.id] || {}).toc); if (!tu) return null;
     var list = tocMem[tu];
-    if (!list) { try { list = await loadToc(tu, it.ch.url); tocMem[tu] = list; } catch (e) { return null; } }
+    if (!list) { try { list = await tocGet(tu, it.ch.url); } catch (e) { return null; } }
     if (!list || !list.length) return null;
     var i = tocIndex(list, it.ch, it.title);
     if (i < 0 || i + 1 >= list.length) return null;
@@ -453,11 +453,21 @@
     var cc = workCached(url, wid);
     if (cc.length) { var c = el('button', 'btn', '번역해 둔 화 보기 (' + cc.length + '화)'); c.dataset.act = 'open'; c.dataset.u = cc[0]; c.style.marginTop = '10px'; tail.appendChild(c); }
   }
+  // 서재에 있는 작품의 화를 열 때: 화 페이지를 받는 동안 그 작품의 목차도 같이 받기 시작
+  function tocEarly(url) {
+    try {
+      var L = libAll(), I = cIndex(), k0 = ckey(url), id = I[k0] && I[k0].w, d0 = workId(url);
+      if (!id) Object.keys(L).some(function (i) { var w = L[i]; if (w && w.last && (ckey(w.last.url) === k0 || workId(w.last.url) === d0)) { id = i; return true; } return false; });
+      var w = id && L[aliasOf(id)];
+      if (w && w.toc) tocGet(w.toc, url).catch(function () { });
+    } catch (e) { }
+  }
   async function openChapter(url, from, para) {
     if (tts.playing) ttsStop(true); // 다른 화로 바꾸면 읽기도 멈춤
     var g0 = ++viewGen, wid0 = lastItem() && lastItem().ch.id; appending = false;
     closePage(); closeSheet(); setUI(false);
     wrap.innerHTML = ''; chapters = []; tail.innerHTML = '<div class="spin">불러오는 중</div>'; sc.scrollTop = 0; curShown = -1;
+    tocEarly(url);
     var ch = await prefetch(url);
     if (g0 !== viewGen) return; // 더 나중에 연 화가 있음
     if (ch.err) { openFail(url, ch.err, wid0); return; }

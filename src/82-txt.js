@@ -12,7 +12,7 @@
     // ① 목차 순서대로 ② 목차에 없는(또는 목차를 못 찾은) 화는 화 번호 순으로 뒤에
     if (w.toc) {
       var list = tocMem[w.toc];
-      if (!list) { try { list = await loadToc(w.toc, (w.last && w.last.url) || w.toc); tocMem[w.toc] = list; } catch (e) { list = []; } }
+      if (!list) { try { list = (await tocGet(w.toc, (w.last && w.last.url) || w.toc)) || []; } catch (e) { list = []; } }
       list.forEach(function (c) { var k = ckey(c.u); if (IX[k] && !seen[k]) { keys.push(k); seen[k] = 1; } });
     }
     var read = w.read || {};
@@ -87,7 +87,7 @@
     var IX = cIndex(), n = 0; Object.keys(IX).forEach(function (k) { if (IX[k].w === from) { IX[k].w = to; n++; } }); if (n) cidxSave(IX);
     var A = gget('walias', {}) || {}; A[from] = to; Object.keys(A).forEach(function (k) { if (A[k] === from) A[k] = to; }); delete A[to]; gset('walias', A);
     chapters.forEach(function (c) { if (c.ch.id === from) c.ch.id = to; });
-    tocMem = {};
+    tocReset();
     return n;
   }
   // 작품 이름 바꾸기: 비우고 바꾸면 원래 제목을 다시 번역해서 씀
