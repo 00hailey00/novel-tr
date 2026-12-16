@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.0
+// @version      2.4.1
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2212,6 +2212,7 @@
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true, false, ch);
       fillPages(item);
+      if (tts.playing) ttsFill(); // \ub4e3\ub294 \uc911\uc774\uba74 \ubc88\uc5ed\uc774 \ub05d\ub09c \ud654\ub97c \ubc14\ub85c \ub300\uae30\uc5f4 \ub4a4\uc5d0 (\ud654\uba74\uc774 \uaebc\uc838 \uc788\uc5b4\ub3c4 \uc774\uc5b4 \uc77d\uac8c \ubbf8\ub9ac)
       updateTail(); onScroll();
       return item;
     }, function (e) {
@@ -3371,9 +3372,10 @@
     u.rate = prefs.ttsRate || 1;
     u.onstart = function () {
       if (gen !== tts.gen) return;
-      tts.cur = n; ttsMark(n);
+      tts.cur = n; ttsMark(n); ttsMedia();
       var k = tts.queued.indexOf(n);
       if (k >= 0 && tts.queued.length - k <= 3) ttsFill(); // \ub05d\uc774 \uac00\uae4c\uc6b0\uba74 \ub4a4\uc5d0 \ub354 \ub123\uae30 (\ubc88\uc5ed\uc774 \ub354 \ub098\uc654\uac70\ub098 \ub2e4\uc74c \ud654)
+      ttsAhead(n);
     };
     u.onend = function () {
       if (gen !== tts.gen) return;
@@ -3398,6 +3400,13 @@
     }
     add.forEach(function (n) { tts.queued.push(n); SS.speak(ttsUtter(n, tts.gen)); });
     return true;
+  }
+  // \uc790\ub3d9 \ub118\uae40\uc744 \ubbf8\ub9ac: \ub9c8\uc9c0\ub9c9\uc73c\ub85c \ubd88\ub7ec\uc628 \ud654\ub97c \uc77d\uae30 \uc2dc\uc791\ud558\uba74 \ubc14\ub85c \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc640 \ubc88\uc5ed\ud574 \ub460.
+  // \ubc88\uc5ed\uc774 \ub05d\ub098\uba74(show\uc758 \uc644\ub8cc) \ub300\uae30\uc5f4 \ub4a4\uc5d0 \ub4e4\uc5b4\uac00\uc11c, \ud654\uba74\uc774 \uaebc\uc9c4 \ub3d9\uc548\uc5d0\ub3c4 \ub2e4\uc74c \ud654\uae4c\uc9c0 \uc774\uc5b4 \uc77d\uc74c
+  function ttsAhead(n) {
+    if (!prefs.ttsAuto) return;
+    var L = lastItem(); if (!L || L.isLast || !L.done || appending || !L.sec.contains(n)) return;
+    appendNext();
   }
   // \uc790\ub3d9 \ub118\uae40: \ub9c8\uc9c0\ub9c9 \ud654\ub97c \uac70\uc758 \ub2e4 \uc77d\uc5c8\uc73c\uba74 \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc624\uace0, \ubc88\uc5ed\uc774 \ub098\uc624\ub294 \ub300\ub85c \ub123\uc74c
   function ttsWaitNext() {
@@ -3425,19 +3434,52 @@
     tts.playing = true; tts.queued = ns.slice(i);
     tts.queued.forEach(function (x) { SS.speak(ttsUtter(x, tts.gen)); });
     try { SS.resume(); } catch (e) { } // \uc608\uc804\uc5d0 pause()\uac00 \uac78\ub824 \uc788\ub358 \uc5d4\uc9c4 \uae68\uc6b0\uae30
-    tts.cur = n; ttsMark(n); ttsWake(true); ttsBarSync();
+    tts.cur = n; ttsMark(n); ttsWake(true); keepAlive(true); ttsMedia(); ttsBarSync();
+    ttsAhead(n);
   }
   function ttsPause() { // \uba48\ucd94\uace0 \uc9c0\uae08 \ubb38\ub2e8\uc744 \uae30\uc5b5 (\ub2e4\uc2dc \uc7ac\uc0dd\ud558\uba74 \uadf8 \ubb38\ub2e8 \ucc98\uc74c\ubd80\ud130)
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
     try { SS.cancel(); } catch (e) { }
-    ttsWake(false); ttsBarSync();
+    ttsWake(false); keepAlive(false); ttsMedia(); ttsBarSync();
   }
   function ttsStop(keepBar) {
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
     try { SS && SS.cancel(); } catch (e) { }
-    tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false);
+    tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false); keepAlive(false); ttsMedia();
     if (!keepBar) { tts.on = false; app.classList.remove('tts'); }
     ttsBarSync();
+  }
+  // \ud654\uba74\uc744 \ub044\uac70\ub098 \ub2e4\ub978 \uc571\uc744 \uc4f0\ub294 \ub3d9\uc548\uc5d0\ub3c4 \uc774 \ud0ed\uc774 \uc7a0\ub4e4\uc9c0 \uc54a\uac8c: \uc0ac\ub78c \uadc0\uc5d0\ub294 \uc548 \ub4e4\ub9ac\ub294 \uc544\uc8fc \uc791\uc740 \uc18c\ub9ac\ub97c \ubc18\ubcf5 \uc7ac\uc0dd (\uc18c\ub9ac\ub97c \ub0b4\ub294 \ud0ed\uc740 Firefox\uac00 \uc7ac\uc6b0\uc9c0 \uc54a\uc74c)
+  // \uadf8\ub798\uc57c \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc640 \ubc88\uc5ed\ud558\uace0 \ub300\uae30\uc5f4\uc5d0 \ub123\ub294 \uc77c\uc774 \ud654\uba74\uc774 \uaebc\uc9c4 \ub3d9\uc548\uc5d0\ub3c4 \uacc4\uc18d\ub428. \uc54c\ub9bc \ub9c9\ub300\uc5d0 \uc7ac\uc0dd \ucee8\ud2b8\ub864\ub3c4 \uc0dd\uae40(Media Session)
+  var keepAudio = null;
+  function keepAlive(on) {
+    try {
+      if (on) {
+        if (!keepAudio) {
+          var sr = 8000, n = sr * 2, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf), w = function (o, s) { for (var i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+          w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+          dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+          for (var i = 0; i < n; i++) dv.setInt16(44 + i * 2, (i % 2 ? 3 : -3), true); // \ub4e4\ub9ac\uc9c0 \uc54a\uc744 \ub9cc\ud07c \uc791\uc740 \uac12 (\uc644\uc804\ud55c 0\uc774\uba74 '\uc18c\ub9ac \uc5c6\uc74c'\uc73c\ub85c \ubcf4\uace0 \ud0ed\uc744 \uc7ac\uc6b8 \uc218 \uc788\uc74c)
+          keepAudio = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+          keepAudio.loop = true; keepAudio.setAttribute('playsinline', '');
+        }
+        var pr = keepAudio.play(); if (pr && pr.catch) pr.catch(function (e) { ttsLog('\ubc31\uadf8\ub77c\uc6b4\ub4dc \uc720\uc9c0\uc6a9 \uc18c\ub9ac\ub97c \ud2c0\uc9c0 \ubabb\ud588\uc5b4\uc694', e); });
+      } else if (keepAudio) keepAudio.pause();
+    } catch (e) { ttsLog('\ubc31\uadf8\ub77c\uc6b4\ub4dc \uc720\uc9c0 \uc2e4\ud328', e); }
+  }
+  function ttsMedia() {
+    var ms = navigator.mediaSession; if (!ms) return;
+    try {
+      var it = itemOf(tts.cur) || lastItem(), tp = it ? titleParts(it.title || '') : null;
+      ms.metadata = new MediaMetadata({ title: tp ? (tp.label ? tp.label + ' ' : '') + (tp.name || '') : '\ub4e3\uae30', artist: (it && (libAll()[it.ch.id] || {}).bookKo) || (it && it.ch.book) || '' });
+      ms.playbackState = tts.playing ? 'playing' : 'paused';
+      if (!ms._nv) {
+        ms._nv = 1;
+        ms.setActionHandler('play', function () { if (!tts.playing) ttsFrom(tts.cur && wrap.contains(tts.cur) ? tts.cur : null); });
+        ms.setActionHandler('pause', function () { if (tts.playing) ttsPause(); });
+        try { ms.setActionHandler('stop', function () { ttsStop(true); }); } catch (e) { }
+      }
+    } catch (e) { }
   }
   // \uc77d\ub294 \ub3d9\uc548 \ud654\uba74 \ucf1c \ub450\uae30 (Screen Wake Lock)
   function ttsWake(on) {

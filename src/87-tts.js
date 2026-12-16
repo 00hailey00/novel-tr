@@ -51,9 +51,10 @@
     u.rate = prefs.ttsRate || 1;
     u.onstart = function () {
       if (gen !== tts.gen) return;
-      tts.cur = n; ttsMark(n);
+      tts.cur = n; ttsMark(n); ttsMedia();
       var k = tts.queued.indexOf(n);
       if (k >= 0 && tts.queued.length - k <= 3) ttsFill(); // 끝이 가까우면 뒤에 더 넣기 (번역이 더 나왔거나 다음 화)
+      ttsAhead(n);
     };
     u.onend = function () {
       if (gen !== tts.gen) return;
@@ -78,6 +79,13 @@
     }
     add.forEach(function (n) { tts.queued.push(n); SS.speak(ttsUtter(n, tts.gen)); });
     return true;
+  }
+  // 자동 넘김을 미리: 마지막으로 불러온 화를 읽기 시작하면 바로 다음 화를 불러와 번역해 둠.
+  // 번역이 끝나면(show의 완료) 대기열 뒤에 들어가서, 화면이 꺼진 동안에도 다음 화까지 이어 읽음
+  function ttsAhead(n) {
+    if (!prefs.ttsAuto) return;
+    var L = lastItem(); if (!L || L.isLast || !L.done || appending || !L.sec.contains(n)) return;
+    appendNext();
   }
   // 자동 넘김: 마지막 화를 거의 다 읽었으면 다음 화를 불러오고, 번역이 나오는 대로 넣음
   function ttsWaitNext() {
@@ -105,19 +113,52 @@
     tts.playing = true; tts.queued = ns.slice(i);
     tts.queued.forEach(function (x) { SS.speak(ttsUtter(x, tts.gen)); });
     try { SS.resume(); } catch (e) { } // 예전에 pause()가 걸려 있던 엔진 깨우기
-    tts.cur = n; ttsMark(n); ttsWake(true); ttsBarSync();
+    tts.cur = n; ttsMark(n); ttsWake(true); keepAlive(true); ttsMedia(); ttsBarSync();
+    ttsAhead(n);
   }
   function ttsPause() { // 멈추고 지금 문단을 기억 (다시 재생하면 그 문단 처음부터)
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
     try { SS.cancel(); } catch (e) { }
-    ttsWake(false); ttsBarSync();
+    ttsWake(false); keepAlive(false); ttsMedia(); ttsBarSync();
   }
   function ttsStop(keepBar) {
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
     try { SS && SS.cancel(); } catch (e) { }
-    tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false);
+    tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false); keepAlive(false); ttsMedia();
     if (!keepBar) { tts.on = false; app.classList.remove('tts'); }
     ttsBarSync();
+  }
+  // 화면을 끄거나 다른 앱을 쓰는 동안에도 이 탭이 잠들지 않게: 사람 귀에는 안 들리는 아주 작은 소리를 반복 재생 (소리를 내는 탭은 Firefox가 재우지 않음)
+  // 그래야 다음 화를 불러와 번역하고 대기열에 넣는 일이 화면이 꺼진 동안에도 계속됨. 알림 막대에 재생 컨트롤도 생김(Media Session)
+  var keepAudio = null;
+  function keepAlive(on) {
+    try {
+      if (on) {
+        if (!keepAudio) {
+          var sr = 8000, n = sr * 2, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf), w = function (o, s) { for (var i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+          w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+          dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+          for (var i = 0; i < n; i++) dv.setInt16(44 + i * 2, (i % 2 ? 3 : -3), true); // 들리지 않을 만큼 작은 값 (완전한 0이면 '소리 없음'으로 보고 탭을 재울 수 있음)
+          keepAudio = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+          keepAudio.loop = true; keepAudio.setAttribute('playsinline', '');
+        }
+        var pr = keepAudio.play(); if (pr && pr.catch) pr.catch(function (e) { ttsLog('백그라운드 유지용 소리를 틀지 못했어요', e); });
+      } else if (keepAudio) keepAudio.pause();
+    } catch (e) { ttsLog('백그라운드 유지 실패', e); }
+  }
+  function ttsMedia() {
+    var ms = navigator.mediaSession; if (!ms) return;
+    try {
+      var it = itemOf(tts.cur) || lastItem(), tp = it ? titleParts(it.title || '') : null;
+      ms.metadata = new MediaMetadata({ title: tp ? (tp.label ? tp.label + ' ' : '') + (tp.name || '') : '듣기', artist: (it && (libAll()[it.ch.id] || {}).bookKo) || (it && it.ch.book) || '' });
+      ms.playbackState = tts.playing ? 'playing' : 'paused';
+      if (!ms._nv) {
+        ms._nv = 1;
+        ms.setActionHandler('play', function () { if (!tts.playing) ttsFrom(tts.cur && wrap.contains(tts.cur) ? tts.cur : null); });
+        ms.setActionHandler('pause', function () { if (tts.playing) ttsPause(); });
+        try { ms.setActionHandler('stop', function () { ttsStop(true); }); } catch (e) { }
+      }
+    } catch (e) { }
   }
   // 읽는 동안 화면 켜 두기 (Screen Wake Lock)
   function ttsWake(on) {

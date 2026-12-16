@@ -290,6 +290,7 @@
       if (!ch.next) { var gn = guessUrl(ch.url, 'next'); if (gn) { ch.next = gn; ch.guessed = 1; } }
       if (ch.next) item.nextP = prefetch(ch.next, preLimit(), true, false, ch);
       fillPages(item);
+      if (tts.playing) ttsFill(); // 듣는 중이면 번역이 끝난 화를 바로 대기열 뒤에 (화면이 꺼져 있어도 이어 읽게 미리)
       updateTail(); onScroll();
       return item;
     }, function (e) {

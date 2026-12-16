@@ -66,7 +66,7 @@ const FAKE = `(() => {
   await R.waitForTimeout(20000);
   console.log('chapters loaded:', await R.locator('section').count(), '| spoke ch2 title:', await R.evaluate(() => __tts.spoken.filter(s => /제\\d+화|번역 제목/.test(s)).length));
   // 전체화면에서도 보이는지
-  await R.touchscreen.tap(195, 300); await R.waitForTimeout(300);
+  if (!(await R.locator('.app.ui').count())) { await R.touchscreen.tap(195, 300); await R.waitForTimeout(500); }
   await R.locator('.bot [data-act=fs]').tap(); await R.waitForTimeout(500);
   console.log('fullscreen:', await R.evaluate(() => !!document.fullscreenElement), '| bar visible:', await R.locator('.ttsbar').isVisible());
   await R.screenshot({ path: './out/tts.png' });
