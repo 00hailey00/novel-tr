@@ -1,6 +1,13 @@
   // ===================== 동작 =====================
   async function act(name, t) {
     buzz();
+    if (name === 'tts') { if (tts.on) ttsStop(false); else { tts.on = true; app.classList.add('tts'); ttsBarSync(); } return; }
+    if (name === 'ttsPlay') { if (tts.playing) ttsPause(); else ttsFrom(tts.cur && wrap.contains(tts.cur) ? tts.cur : null); return; } // 탭 안에서 바로 speak()
+    if (name === 'ttsStop') { ttsStop(true); return; }
+    if (name === 'ttsClose') { ttsStop(false); return; }
+    if (name === 'ttsRate') { ttsRate(+t.dataset.v); return; }
+    if (name === 'ttsMore') { tts.more = !tts.more; ttsBarSync(); return; }
+    if (name === 'ttsOpt') { var ok = t.dataset.k; prefs[ok] = prefs[ok] ? 0 : 1; savePrefs(); ttsBarSync(); if (ok === 'ttsWake') ttsWake(!!prefs.ttsWake); return; }
     if (name === 'fs') { toggleFs(); return; } // 탭한 그 순간에 바로 불러야 브라우저가 허락함 (기다림 없이)
     if (name === 'aa') { app.classList.contains('sheet') ? closeSheet() : openSheet(); return; }
     if (name === 'close') { closeSheet(); return; }

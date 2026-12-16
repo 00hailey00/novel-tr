@@ -94,7 +94,7 @@
     ['hla', '형광펜 진하기', 10, 20, 100, function (v) { return v + '%'; }]
   ];
   var PK = 'nvtrPrefs';
-  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2 };
+  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2, ttsRate: 1, ttsVoice: '', ttsAuto: 1, ttsWake: 0 };
   function fill(p) {
     p = p || {}; Object.keys(DEF).forEach(function (k) { if (p[k] == null) p[k] = DEF[k]; });
     if (!p.mode) { // 예전 설정(테마 하나)을 낮/밤 방식으로 옮김

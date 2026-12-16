@@ -58,6 +58,7 @@
     var t = actTarget(e);
     if (t) { act(t.dataset.act, t); return; }
     if (onInput(e) || app.classList.contains('sheet') || app.classList.contains('page')) return;
+    if (tts.on) { var tp = paraOf(e); if (tp && tp.classList.contains('tr')) { ttsFrom(tp); return; } } // 듣는 중: 탭한 문단부터 다시 읽기
     var sel = String(window.getSelection ? getSelection() : '');
     if (!sel) setUI(!app.classList.contains('ui'));
   }

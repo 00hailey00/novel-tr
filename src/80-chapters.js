@@ -424,6 +424,7 @@
   // 화 하나만 새로 열기 (서재 · 목차 · 이전 화에서)
   var viewGen = 0;
   async function openChapter(url, from, para) {
+    if (tts.playing) ttsStop(true); // 다른 화로 바꾸면 읽기도 멈춤
     var g0 = ++viewGen; appending = false;
     closePage(); closeSheet(); setUI(false);
     wrap.innerHTML = ''; chapters = []; tail.innerHTML = '<div class="spin">불러오는 중</div>'; sc.scrollTop = 0; curShown = -1;

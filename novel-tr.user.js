@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.3.8
+// @version      2.4.0
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1073,7 +1073,7 @@
     ['hla', '\ud615\uad11\ud39c \uc9c4\ud558\uae30', 10, 20, 100, function (v) { return v + '%'; }]
   ];
   var PK = 'nvtrPrefs';
-  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2 };
+  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2, ttsRate: 1, ttsVoice: '', ttsAuto: 1, ttsWake: 0 };
   function fill(p) {
     p = p || {}; Object.keys(DEF).forEach(function (k) { if (p[k] == null) p[k] = DEF[k]; });
     if (!p.mode) { // \uc608\uc804 \uc124\uc815(\ud14c\ub9c8 \ud558\ub098)\uc744 \ub0ae/\ubc24 \ubc29\uc2dd\uc73c\ub85c \uc62e\uae40
@@ -1167,6 +1167,11 @@
 
   var I = {
     lib: '<svg viewBox="0 0 24 24"><path d="M4 19V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v14M9 19V7h4v12M14 19l2.5-13.5 3.9.7L18 20"/><path d="M3 20h18"/></svg>',
+    ear: '<svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h2.5a1 1 0 0 1 1 1v3.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM20 14h-2.5a1 1 0 0 0-1 1v3.5a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1z"/><path d="M5.5 19.5c0 1.4 1.6 2 4 2h1.5"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13M16 5.5v13" stroke-width="3"/></svg>',
+    stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
     full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     fullx: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
     toc: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>',
@@ -1237,7 +1242,19 @@
     '.ib:active,.nb:active,.btn:active,.pn button:active,.tile:active,.row:active{transform:scale(.95)}',
     '.bot{bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent);transform:translate3d(0,105%,0)}',
     '.app.ui .top,.app.ui .bot{transform:translate3d(0,0,0)}',
-    '.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}',
+    '.btns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}',
+    '.nb.ttsb.on svg{color:var(--ac)}',
+    '.ttsbar{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:18px;background:color-mix(in srgb,var(--card) 96%,var(--bg));border:1px solid var(--bd);box-shadow:0 6px 24px rgba(0,0,0,.18);font-family:var(--ui);max-width:560px;margin:0 auto;transition:bottom .32s cubic-bezier(.2,.8,.2,1)}',
+    '.app.tts .ttsbar{display:flex}', '.app.ui .ttsbar{bottom:calc(90px + env(safe-area-inset-bottom))}',
+    '.ttsbar .tr1{display:flex;align-items:center;gap:4px}',
+    '.ttsbar .tb{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--fg);font-size:22px;flex:none}',
+    '.ttsbar .tb svg{width:22px;height:22px}', '.ttsbar .tb.pri{background:var(--ac);color:#fff}', '.ttsbar .tb.on{background:color-mix(in srgb,var(--ac) 15%,transparent)}',
+    '.ttsbar .tsp{flex:1;display:flex;align-items:center;justify-content:center;gap:2px}', '.ttsbar .tsp b{min-width:46px;text-align:center;font-size:15px;font-weight:600;color:var(--fg)}',
+    '.ttsbar .tr2{display:flex;flex-direction:column;gap:2px;padding:2px 4px}',
+    '.ttsbar label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}',
+    '.ttsbar select{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:14px var(--ui);padding:0 8px}',
+    '.ttsbar .tt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:14px;color:var(--fg);padding:0 2px;text-align:left}',
+    'p.tr.ttsnow,h2.cht.ttsnow{background:color-mix(in srgb,var(--ac) 11%,transparent);border-radius:6px;box-shadow:0 0 0 6px color-mix(in srgb,var(--ac) 11%,transparent);transition:background .3s,box-shadow .3s}',
     '.nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;border-radius:16px;font-size:11.5px;color:var(--mut);transition:transform .12s}',
     '.nb svg{width:24px;height:24px;color:var(--fg)}',
     '.nb.nx{background:var(--ac);color:#fff}.nb.nx svg{color:#fff}',
@@ -1438,6 +1455,7 @@
     '<div class="bot">' +
     '<nav class="btns"><button class="nb" data-act="prev">' + I.prev + '\uc774\uc804 \ud654</button><button class="nb" data-act="aa">' + I.aa + '\ubcf4\uae30</button>' +
     '<button class="nb" data-act="toc">' + I.toc + '\ubaa9\ucc28</button><button class="nb fsb" data-act="fs">' + I.full + '\uc804\uccb4\ud654\uba74</button>' +
+    '<button class="nb ttsb" data-act="tts">' + I.ear + '\ub4e3\uae30</button>' +
     '<button class="nb nx" data-act="next">' + I.next + '\ub2e4\uc74c \ud654</button></nav></div>' +
     '<div class="pg"><div class="ph"><button class="ib" data-act="pgClose" aria-label="\ub2eb\uae30">' + I.back + '</button><h3></h3><button class="ed" data-act="libEdit">\ud3b8\uc9d1</button></div><div class="pb"></div></div>' +
     '<div class="scrim" data-act="close"></div><div class="pn"></div><div class="toast"></div></div>';
@@ -2328,6 +2346,7 @@
   // \ud654 \ud558\ub098\ub9cc \uc0c8\ub85c \uc5f4\uae30 (\uc11c\uc7ac \u00b7 \ubaa9\ucc28 \u00b7 \uc774\uc804 \ud654\uc5d0\uc11c)
   var viewGen = 0;
   async function openChapter(url, from, para) {
+    if (tts.playing) ttsStop(true); // \ub2e4\ub978 \ud654\ub85c \ubc14\uafb8\uba74 \uc77d\uae30\ub3c4 \uba48\ucda4
     var g0 = ++viewGen; appending = false;
     closePage(); closeSheet(); setUI(false);
     wrap.innerHTML = ''; chapters = []; tail.innerHTML = '<div class="spin">\ubd88\ub7ec\uc624\ub294 \uc911</div>'; sc.scrollTop = 0; curShown = -1;
@@ -3299,9 +3318,172 @@
     posReady = true;
   }
 
+
+  // ===================== \ub4e3\uae30 (TTS) =====================
+  // \ube0c\ub77c\uc6b0\uc800 \ub0b4\uc7a5 speechSynthesis\ub9cc \uc500 (\ud734\ub300\ud3f0\uc758 \uc0bc\uc131/\uad6c\uae00 TTS \uc74c\uc131). \ud0a4\ub098 \uc720\ub8cc \uc11c\ube44\uc2a4 \uc5c6\uc74c.
+  // \uc7ac\uc0dd\uc744 \ub204\ub974\uba74 \uadf8 \uc790\ub9ac\uc5d0\uc11c \ubb38\ub2e8\ub4e4\uc744 \ud55c\uaebc\ubc88\uc5d0 \ub300\uae30\uc5f4\uc5d0 \ub123\uc74c (onend\ub85c \ud558\ub098\uc529 \uc787\uc9c0 \uc54a\uc74c: \ud654\uba74\uc774 \uaebc\uc9c0\uba74 \ub04a\uae38 \uc218 \uc788\uc5b4\uc11c).
+  // \ubc88\uc5ed\uc774 \ub354 \ub098\uc624\uac70\ub098 \ub2e4\uc74c \ud654\uac00 \ubd99\uc73c\uba74 \ub4a4\uc5d0 \ub354 \ub123\uc74c(tts.fill). \uc77c\uc2dc\uc815\uc9c0\ub294 '\uba48\ucd94\uace0 \uadf8 \ubb38\ub2e8 \uae30\uc5b5', \ub2e4\uc2dc \uc7ac\uc0dd\uc740 '\uadf8 \ubb38\ub2e8 \ucc98\uc74c\ubd80\ud130'
+  // (\uc548\ub4dc\ub85c\uc774\ub4dc TTS\ub294 pause()/resume()\uc774 \uc548 \uba39\ub294 \uacbd\uc6b0\uac00 \ub9ce\uc544\uc11c).
+  var SS = window.speechSynthesis || null;
+  var tts = { on: false, playing: false, gen: 0, queued: [], cur: null, wake: null, voices: [], more: false, timer: 0 };
+  function ttsLog(msg, e) { console.error('[novel-tr] \ub4e3\uae30: ' + msg, e || ''); }
+  function ttsVoices() {
+    if (!SS) return [];
+    try { tts.voices = SS.getVoices() || []; } catch (e) { tts.voices = []; }
+    return tts.voices;
+  }
+  function ttsVoice() { // \uace0\ub978 \uc74c\uc131, \uc5c6\uc73c\uba74 \ud55c\uad6d\uc5b4 \uc74c\uc131 (ko-KR \uba3c\uc800)
+    var vs = ttsVoices(), v = null;
+    if (prefs.ttsVoice) v = vs.filter(function (x) { return x.voiceURI === prefs.ttsVoice; })[0];
+    if (!v) v = vs.filter(function (x) { return /^ko[-_]KR/i.test(x.lang); })[0] || vs.filter(function (x) { return /^ko/i.test(x.lang); })[0];
+    return v || null;
+  }
+  if (SS) {
+    ttsVoices();
+    try { SS.addEventListener('voiceschanged', function () { ttsVoices(); if (tts.on) ttsBarSync(); }); } catch (e) { SS.onvoiceschanged = function () { ttsVoices(); if (tts.on) ttsBarSync(); }; }
+  }
+  // \uc77d\uc744 \uae00: \ubc88\uc5ed\ub41c \ubb38\ub2e8\uacfc \uac01 \ud654\uc758 \uc81c\ubaa9\ub9cc (\ubc84\ud2bc, \uc6d0\ubb38 \ub300\uae30 \ubb38\ub2e8, \uba54\ub274\ub294 \ube7c\uace0), \ud654\uba74 \uc21c\uc11c\ub300\ub85c
+  function ttsNodes() {
+    return [].filter.call(wrap.querySelectorAll('h2.cht, p.tr'), function (n) {
+      if (n.tagName === 'H2') return n.style.display !== 'none' && (n.textContent || '').trim();
+      return (n.textContent || '').trim() && !n.classList.contains('live');
+    });
+  }
+  function ttsTextOf(n) {
+    if (n.tagName === 'H2') { var s = n.closest('section'), l = s && s.querySelector('.chl'); return ((l && l.style.display !== 'none' ? l.textContent + '. ' : '') + n.textContent).trim(); }
+    return n.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function ttsFirstVisible() { // \uc9c0\uae08 \ud654\uba74 \ub9e8 \uc704\ucbe4\uc758 \ubb38\ub2e8
+    var ns = ttsNodes(), top = sc.getBoundingClientRect().top + 60;
+    for (var i = 0; i < ns.length; i++) if (ns[i].getBoundingClientRect().bottom > top) return ns[i];
+    return ns[0] || null;
+  }
+  function ttsMark(n) {
+    [].forEach.call(wrap.querySelectorAll('.ttsnow'), function (x) { if (x !== n) x.classList.remove('ttsnow'); });
+    if (!n) return;
+    n.classList.add('ttsnow');
+    var r = n.getBoundingClientRect(), vh = sc.clientHeight;
+    if (Date.now() - (tts.userScroll || 0) > 4000 && (r.top < 70 || r.bottom > vh - 160)) { progScroll = Date.now(); n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  }
+  function ttsUtter(n, gen) {
+    var u = new SpeechSynthesisUtterance(ttsTextOf(n)), v = ttsVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'ko-KR';
+    u.rate = prefs.ttsRate || 1;
+    u.onstart = function () {
+      if (gen !== tts.gen) return;
+      tts.cur = n; ttsMark(n);
+      var k = tts.queued.indexOf(n);
+      if (k >= 0 && tts.queued.length - k <= 3) ttsFill(); // \ub05d\uc774 \uac00\uae4c\uc6b0\uba74 \ub4a4\uc5d0 \ub354 \ub123\uae30 (\ubc88\uc5ed\uc774 \ub354 \ub098\uc654\uac70\ub098 \ub2e4\uc74c \ud654)
+    };
+    u.onend = function () {
+      if (gen !== tts.gen) return;
+      if (tts.queued[tts.queued.length - 1] === n) { // \ub300\uae30\uc5f4 \ub05d\uae4c\uc9c0 \uc77d\uc74c: \ub354 \ub123\uc744 \uac8c \uc5c6\uc73c\uba74 \uba48\ucda4 (\uc790\ub3d9 \ub118\uae40\uc774\uba74 \ub2e4\uc74c \ud654\ub97c \uae30\ub2e4\ub9bc)
+        if (!ttsFill()) { if (!(prefs.ttsAuto && ttsWaitNext())) ttsStop(true); }
+      }
+    };
+    u.onerror = function (e) {
+      if (gen !== tts.gen || /interrupted|canceled/i.test(e && e.error || '')) return;
+      ttsLog('\uc77d\uae30 \uc624\ub958 ' + (e && e.error), e);
+      if (/not-allowed/i.test(e && e.error || '')) { ttsStop(true); toast('\uc7ac\uc0dd \ubc84\ud2bc\uc744 \ud55c \ubc88 \ub20c\ub7ec \uc8fc\uc138\uc694'); }
+    };
+    return u;
+  }
+  // \ub300\uae30\uc5f4 \ub4a4\uc5d0 \uc0c8\ub85c \uc0dd\uae34 \ubb38\ub2e8\uc744 \ub123\uc74c. \ub123\uc740 \uac8c \uc788\uc73c\uba74 true
+  function ttsFill() {
+    if (!tts.playing) return false;
+    var ns = ttsNodes(), last = tts.queued[tts.queued.length - 1], i = last ? ns.indexOf(last) : -1, add = ns.slice(i + 1);
+    if (!add.length) {
+      if (prefs.ttsAuto) ttsWaitNext();
+      return false;
+    }
+    add.forEach(function (n) { tts.queued.push(n); SS.speak(ttsUtter(n, tts.gen)); });
+    return true;
+  }
+  // \uc790\ub3d9 \ub118\uae40: \ub9c8\uc9c0\ub9c9 \ud654\ub97c \uac70\uc758 \ub2e4 \uc77d\uc5c8\uc73c\uba74 \ub2e4\uc74c \ud654\ub97c \ubd88\ub7ec\uc624\uace0, \ubc88\uc5ed\uc774 \ub098\uc624\ub294 \ub300\ub85c \ub123\uc74c
+  function ttsWaitNext() {
+    var L = lastItem(); if (!L || L.isLast) return false;
+    if (tts.queued.length && L.sec.contains(tts.queued[tts.queued.length - 1]) && L.done) appendNext();
+    clearInterval(tts.timer);
+    tts.timer = setInterval(function () { // \ubc88\uc5ed\uc774 \ub2e4 \ub098\uc624\uae30\ub97c \uae30\ub2e4\ub838\ub2e4\uac00 \uc774\uc5b4 \ub123\uc74c
+      if (!tts.playing) return clearInterval(tts.timer);
+      if (SS.speaking && SS.pending) return; // \uc544\uc9c1 \uc77d\uc744 \uac8c \ub0a8\uc74c
+      if (ttsFill()) clearInterval(tts.timer);
+      else { var L2 = lastItem(); if (L2 && L2.isLast) { clearInterval(tts.timer); if (!SS.speaking) ttsStop(true); } }
+    }, 1500);
+    return true;
+  }
+  // n\ubd80\ud130 \uc77d\uae30 (\ubc18\ub4dc\uc2dc \ud0ed\ud55c \ud578\ub4e4\ub7ec \uc548\uc5d0\uc11c \ubc14\ub85c \ubd88\ub9bc)
+  function ttsFrom(n) {
+    if (!SS || !window.SpeechSynthesisUtterance) { ttsLog('\uc774 \ube0c\ub77c\uc6b0\uc800\ub294 speechSynthesis\ub97c \uc9c0\uc6d0\ud558\uc9c0 \uc54a\uc544\uc694'); toast('\uc774 \ube0c\ub77c\uc6b0\uc800\ub294 \uc18c\ub9ac \ub0b4\uc5b4 \uc77d\uae30\ub97c \uc9c0\uc6d0\ud558\uc9c0 \uc54a\uc544\uc694'); return; }
+    if (!ttsVoice()) { // \ud55c\uad6d\uc5b4 \uc74c\uc131\uc774 \uc5c6\uac70\ub098 \ubaa9\ub85d\uc774 \uc544\uc9c1 \ube44\uc5b4 \uc788\uc74c: \uc54c\ub9ac\uace0, \uae30\ubcf8 \uc74c\uc131(ko-KR \uc694\uccad)\uc73c\ub85c \uc77c\ub2e8 \uc77d\uc5b4 \ubd04
+      ttsLog('\ud55c\uad6d\uc5b4 \uc74c\uc131\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694. \uc74c\uc131 \ubaa9\ub85d: ' + (ttsVoices().map(function (v) { return v.lang + ' ' + v.name; }).join(', ') || '(\ube44\uc5b4 \uc788\uc74c)'));
+      if (ttsVoices().length) toast('\ud55c\uad6d\uc5b4 \uc74c\uc131\uc774 \uc5c6\uc5b4\uc694. \ud734\ub300\ud3f0 \uc124\uc815\uc5d0\uc11c \ud55c\uad6d\uc5b4 TTS \uc74c\uc131\uc744 \uc124\uce58\ud574 \uc8fc\uc138\uc694');
+    }
+    var ns = ttsNodes(); if (!n) n = ttsFirstVisible(); var i = ns.indexOf(n);
+    if (i < 0) { toast('\uc77d\uc744 \ubb38\ub2e8\uc774 \uc5c6\uc5b4\uc694'); return; }
+    tts.gen++; SS.cancel();
+    tts.playing = true; tts.queued = ns.slice(i);
+    tts.queued.forEach(function (x) { SS.speak(ttsUtter(x, tts.gen)); });
+    try { SS.resume(); } catch (e) { } // \uc608\uc804\uc5d0 pause()\uac00 \uac78\ub824 \uc788\ub358 \uc5d4\uc9c4 \uae68\uc6b0\uae30
+    tts.cur = n; ttsMark(n); ttsWake(true); ttsBarSync();
+  }
+  function ttsPause() { // \uba48\ucd94\uace0 \uc9c0\uae08 \ubb38\ub2e8\uc744 \uae30\uc5b5 (\ub2e4\uc2dc \uc7ac\uc0dd\ud558\uba74 \uadf8 \ubb38\ub2e8 \ucc98\uc74c\ubd80\ud130)
+    tts.gen++; tts.playing = false; clearInterval(tts.timer);
+    try { SS.cancel(); } catch (e) { }
+    ttsWake(false); ttsBarSync();
+  }
+  function ttsStop(keepBar) {
+    tts.gen++; tts.playing = false; clearInterval(tts.timer);
+    try { SS && SS.cancel(); } catch (e) { }
+    tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false);
+    if (!keepBar) { tts.on = false; app.classList.remove('tts'); }
+    ttsBarSync();
+  }
+  // \uc77d\ub294 \ub3d9\uc548 \ud654\uba74 \ucf1c \ub450\uae30 (Screen Wake Lock)
+  function ttsWake(on) {
+    if (on && prefs.ttsWake && tts.playing && navigator.wakeLock && !tts.wake) {
+      navigator.wakeLock.request('screen').then(function (w) { tts.wake = w; w.addEventListener('release', function () { if (tts.wake === w) tts.wake = null; }); })
+        .catch(function (e) { ttsLog('\ud654\uba74 \ucf1c \ub450\uae30 \uc2e4\ud328', e); });
+    } else if (!on && tts.wake) { try { tts.wake.release(); } catch (e) { } tts.wake = null; }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && tts.playing) ttsWake(true); });
+  // \uc7ac\uc0dd \ub9c9\ub300
+  var ttsBar = el('div', 'ttsbar');
+  root.querySelector('.app').appendChild(ttsBar);
+  function ttsBarSync() {
+    var rate = (prefs.ttsRate || 1).toFixed(1), vs = ttsVoices(), cv = ttsVoice();
+    var ko = vs.filter(function (v) { return /^ko/i.test(v.lang); }), other = vs.filter(function (v) { return !/^ko/i.test(v.lang); });
+    var opt = function (v) { return '<option value="' + esc(v.voiceURI) + '"' + (cv && cv.voiceURI === v.voiceURI ? ' selected' : '') + '>' + esc(v.name + ' (' + v.lang + ')') + '</option>'; };
+    ttsBar.innerHTML = '<div class="tr1">' +
+      '<button class="tb pri" data-act="ttsPlay" aria-label="' + (tts.playing ? '\uc77c\uc2dc\uc815\uc9c0' : '\uc7ac\uc0dd') + '">' + (tts.playing ? I.pause : I.play) + '</button>' +
+      '<button class="tb" data-act="ttsStop" aria-label="\uc815\uc9c0">' + I.stop + '</button>' +
+      '<span class="tsp"><button class="tb" data-act="ttsRate" data-v="-1" aria-label="\ub290\ub9ac\uac8c">\u2212</button><b>' + rate + '\u00d7</b><button class="tb" data-act="ttsRate" data-v="1" aria-label="\ube60\ub974\uac8c">+</button></span>' +
+      '<button class="tb' + (tts.more ? ' on' : '') + '" data-act="ttsMore" aria-label="\ub4e3\uae30 \uc124\uc815">' + I.gear + '</button>' +
+      '<button class="tb" data-act="ttsClose" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
+      (tts.more ? '<div class="tr2"><label>\uc74c\uc131<select class="ttsv">' + (vs.length ? '' : '<option>\uc74c\uc131 \ubaa9\ub85d\uc744 \uae30\ub2e4\ub9ac\ub294 \uc911\u2026</option>') +
+        (ko.length ? '<optgroup label="\ud55c\uad6d\uc5b4">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="\ub2e4\ub978 \uc5b8\uc5b4">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
+        '<button class="tt" data-act="ttsOpt" data-k="ttsAuto"><span>\ub2e4 \uc77d\uc73c\uba74 \ub2e4\uc74c \ud654\ub85c</span><i class="gtg' + (prefs.ttsAuto ? ' on' : '') + '"></i></button>' +
+        '<button class="tt" data-act="ttsOpt" data-k="ttsWake"><span>\uc77d\ub294 \ub3d9\uc548 \ud654\uba74 \ucf1c \ub450\uae30</span><i class="gtg' + (prefs.ttsWake ? ' on' : '') + '"></i></button></div>' : '');
+    var sel = ttsBar.querySelector('.ttsv');
+    if (sel) sel.onchange = function () { prefs.ttsVoice = sel.value; savePrefs(); if (tts.playing) ttsFrom(tts.cur); };
+    var tb = root.querySelector('.ttsb'); if (tb) tb.classList.toggle('on', tts.on);
+  }
+  function ttsRate(d) { // 0.5~2\ubc30, 0.1\uc529. \uc77d\ub294 \uc911\uc774\uba74 \uc7a0\uae50 \ub4a4 \uc9c0\uae08 \ubb38\ub2e8\ubd80\ud130 \uc0c8 \uc18d\ub3c4\ub85c
+    prefs.ttsRate = Math.max(0.5, Math.min(2, Math.round(((prefs.ttsRate || 1) + d * 0.1) * 10) / 10)); savePrefs(); ttsBarSync();
+    if (tts.playing && tts.cur) ttsFrom(tts.cur); // \ud0ed \uc548\uc5d0\uc11c \ubc14\ub85c (\uc790\ub3d9 \uc7ac\uc0dd \ub9c9\ud798 \ubc29\uc9c0)
+  }
+  sc.addEventListener('touchmove', function () { tts.userScroll = Date.now(); }, { passive: true });
+  sc.addEventListener('wheel', function () { tts.userScroll = Date.now(); }, { passive: true });
   // ===================== \ub3d9\uc791 =====================
   async function act(name, t) {
     buzz();
+    if (name === 'tts') { if (tts.on) ttsStop(false); else { tts.on = true; app.classList.add('tts'); ttsBarSync(); } return; }
+    if (name === 'ttsPlay') { if (tts.playing) ttsPause(); else ttsFrom(tts.cur && wrap.contains(tts.cur) ? tts.cur : null); return; } // \ud0ed \uc548\uc5d0\uc11c \ubc14\ub85c speak()
+    if (name === 'ttsStop') { ttsStop(true); return; }
+    if (name === 'ttsClose') { ttsStop(false); return; }
+    if (name === 'ttsRate') { ttsRate(+t.dataset.v); return; }
+    if (name === 'ttsMore') { tts.more = !tts.more; ttsBarSync(); return; }
+    if (name === 'ttsOpt') { var ok = t.dataset.k; prefs[ok] = prefs[ok] ? 0 : 1; savePrefs(); ttsBarSync(); if (ok === 'ttsWake') ttsWake(!!prefs.ttsWake); return; }
     if (name === 'fs') { toggleFs(); return; } // \ud0ed\ud55c \uadf8 \uc21c\uac04\uc5d0 \ubc14\ub85c \ubd88\ub7ec\uc57c \ube0c\ub77c\uc6b0\uc800\uac00 \ud5c8\ub77d\ud568 (\uae30\ub2e4\ub9bc \uc5c6\uc774)
     if (name === 'aa') { app.classList.contains('sheet') ? closeSheet() : openSheet(); return; }
     if (name === 'close') { closeSheet(); return; }
@@ -3602,6 +3784,7 @@
     var t = actTarget(e);
     if (t) { act(t.dataset.act, t); return; }
     if (onInput(e) || app.classList.contains('sheet') || app.classList.contains('page')) return;
+    if (tts.on) { var tp = paraOf(e); if (tp && tp.classList.contains('tr')) { ttsFrom(tp); return; } } // \ub4e3\ub294 \uc911: \ud0ed\ud55c \ubb38\ub2e8\ubd80\ud130 \ub2e4\uc2dc \uc77d\uae30
     var sel = String(window.getSelection ? getSelection() : '');
     if (!sel) setUI(!app.classList.contains('ui'));
   }

@@ -10,6 +10,7 @@
     '<div class="bot">' +
     '<nav class="btns"><button class="nb" data-act="prev">' + I.prev + '이전 화</button><button class="nb" data-act="aa">' + I.aa + '보기</button>' +
     '<button class="nb" data-act="toc">' + I.toc + '목차</button><button class="nb fsb" data-act="fs">' + I.full + '전체화면</button>' +
+    '<button class="nb ttsb" data-act="tts">' + I.ear + '듣기</button>' +
     '<button class="nb nx" data-act="next">' + I.next + '다음 화</button></nav></div>' +
     '<div class="pg"><div class="ph"><button class="ib" data-act="pgClose" aria-label="닫기">' + I.back + '</button><h3></h3><button class="ed" data-act="libEdit">편집</button></div><div class="pb"></div></div>' +
     '<div class="scrim" data-act="close"></div><div class="pn"></div><div class="toast"></div></div>';
