@@ -301,8 +301,11 @@
     // 목차에 이미 있는 화(제목 또는 화 번호가 같은 것)는 번역 기록에서 또 끼워 넣지 않음 — 나뉜 화의 2쪽, '009'와 '제9화' 같은 경우
     var trT = {}, nums = {}, grp = tocGrouped(list); // 합본이면 화 번호가 이야기마다 겹쳐서 번호로 맞추는 일(겹침 판단, 읽는 중 표시, 빠진 화 안내, 'N화' 표시)은 하지 않음
     list.forEach(function (c) { var tr0 = cacheHas(c.u), n0 = grp ? null : chNum(c.t); if (n0 != null && n0 >= 1) nums[n0] = 1; if (tr0 && tr0.t) { trT[tr0.t] = 1; var n1 = grp ? null : chNum(tr0.t); if (n1 != null && n1 >= 1) nums[n1] = 1; } });
+    // 목록에 없는 번역해 둔 화를 끼울 때, 사이트 목차의 화들과 다른 사이트나 폴더에 있는 화는 빼기 (잘못 합친 다른 작품의 화가 섞이지 않게)
+    var dirs = {}; list.forEach(function (c) { try { dirs[workId(c.u)] = 1; } catch (e) { } });
     var I0 = cIndex(), extra = Object.keys(I0).filter(function (k) {
       if (I0[k].w !== it.ch.id || have[k] || trT[I0[k].t]) return false;
+      if (list.length >= 3 && !dirs[workId(k)] && ckey(k) !== ckey(it.ch.url)) return false;
       if (idxBad(k)) return false; // 광고·'로딩 중' 같은 잘못 저장된 번역은 목차에 끼워 넣지 않음
       var t2 = String(I0[k].t || '').trim(); if (!t2 || LOADT.test(t2) || LOADT.test(stripNum(t2))) return false; // 제목을 못 읽은 화(대개 나뉜 화의 뒤쪽 쪽)는 어디에 둘지 몰라 빼 둠
       var n2 = chNum(I0[k].t || ''); if (n2 != null && nums[n2]) return false;

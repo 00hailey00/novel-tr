@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.4
+// @version      2.4.5
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2937,8 +2937,11 @@
     // \ubaa9\ucc28\uc5d0 \uc774\ubbf8 \uc788\ub294 \ud654(\uc81c\ubaa9 \ub610\ub294 \ud654 \ubc88\ud638\uac00 \uac19\uc740 \uac83)\ub294 \ubc88\uc5ed \uae30\ub85d\uc5d0\uc11c \ub610 \ub07c\uc6cc \ub123\uc9c0 \uc54a\uc74c \u2014 \ub098\ub25c \ud654\uc758 2\ucabd, '009'\uc640 '\uc81c9\ud654' \uac19\uc740 \uacbd\uc6b0
     var trT = {}, nums = {}, grp = tocGrouped(list); // \ud569\ubcf8\uc774\uba74 \ud654 \ubc88\ud638\uac00 \uc774\uc57c\uae30\ub9c8\ub2e4 \uacb9\uccd0\uc11c \ubc88\ud638\ub85c \ub9de\ucd94\ub294 \uc77c(\uacb9\uce68 \ud310\ub2e8, \uc77d\ub294 \uc911 \ud45c\uc2dc, \ube60\uc9c4 \ud654 \uc548\ub0b4, 'N\ud654' \ud45c\uc2dc)\uc740 \ud558\uc9c0 \uc54a\uc74c
     list.forEach(function (c) { var tr0 = cacheHas(c.u), n0 = grp ? null : chNum(c.t); if (n0 != null && n0 >= 1) nums[n0] = 1; if (tr0 && tr0.t) { trT[tr0.t] = 1; var n1 = grp ? null : chNum(tr0.t); if (n1 != null && n1 >= 1) nums[n1] = 1; } });
+    // \ubaa9\ub85d\uc5d0 \uc5c6\ub294 \ubc88\uc5ed\ud574 \ub454 \ud654\ub97c \ub07c\uc6b8 \ub54c, \uc0ac\uc774\ud2b8 \ubaa9\ucc28\uc758 \ud654\ub4e4\uacfc \ub2e4\ub978 \uc0ac\uc774\ud2b8\ub098 \ud3f4\ub354\uc5d0 \uc788\ub294 \ud654\ub294 \ube7c\uae30 (\uc798\ubabb \ud569\uce5c \ub2e4\ub978 \uc791\ud488\uc758 \ud654\uac00 \uc11e\uc774\uc9c0 \uc54a\uac8c)
+    var dirs = {}; list.forEach(function (c) { try { dirs[workId(c.u)] = 1; } catch (e) { } });
     var I0 = cIndex(), extra = Object.keys(I0).filter(function (k) {
       if (I0[k].w !== it.ch.id || have[k] || trT[I0[k].t]) return false;
+      if (list.length >= 3 && !dirs[workId(k)] && ckey(k) !== ckey(it.ch.url)) return false;
       if (idxBad(k)) return false; // \uad11\uace0\u00b7'\ub85c\ub529 \uc911' \uac19\uc740 \uc798\ubabb \uc800\uc7a5\ub41c \ubc88\uc5ed\uc740 \ubaa9\ucc28\uc5d0 \ub07c\uc6cc \ub123\uc9c0 \uc54a\uc74c
       var t2 = String(I0[k].t || '').trim(); if (!t2 || LOADT.test(t2) || LOADT.test(stripNum(t2))) return false; // \uc81c\ubaa9\uc744 \ubabb \uc77d\uc740 \ud654(\ub300\uac1c \ub098\ub25c \ud654\uc758 \ub4a4\ucabd \ucabd)\ub294 \uc5b4\ub514\uc5d0 \ub458\uc9c0 \ubab0\ub77c \ube7c \ub460
       var n2 = chNum(I0[k].t || ''); if (n2 != null && nums[n2]) return false;
@@ -3606,7 +3609,12 @@
     if (name === 'tagAdd') { addTag(t.dataset.id, pn.querySelector('.tagin')); return; }
     if (name === 'tagDel') { var L3 = libAll(), w3 = L3[t.dataset.id]; if (w3 && w3.tags) { w3.tags = w3.tags.filter(function (x) { return x !== t.dataset.tag; }); gset('lib', L3); renderLibBody(); openWork(t.dataset.id); } return; }
     if (name === 'open') { openChapter(t.dataset.u, pageMode === 'lib' ? 'lib' : 'toc'); return; }
-    if (name === 'tocRefresh') { tocMem = {}; renderToc(); return; }
+    if (name === 'tocRefresh') { // \uc9c0\uae08 \ud654 \ud398\uc774\uc9c0\ub97c \ub2e4\uc2dc \uc77d\uc5b4 \uadf8 \ud398\uc774\uc9c0\uc758 \ubaa9\ucc28 \ub9c1\ud06c\ub85c (\uc791\ud488\uc744 \uc798\ubabb \ud569\uccd0 \ub2e4\ub978 \uc791\ud488\uc758 \ubaa9\ucc28\uac00 \uac78\ub824 \uc788\uc5b4\ub3c4 \uc81c\uc790\ub9ac\ub85c)
+      tocMem = {}; pgB.innerHTML = '<div class="spin">\ubaa9\ucc28 \ubd88\ub7ec\uc624\ub294 \uc911</div>';
+      var tit = chapters[curIndex()] || lastItem();
+      if (tit) { try { var fr = await prefetch(tit.ch.url, 0); if (fr && !fr.err && fr.toc) { tit.ch.toc = fr.toc; if (fr.book) tit.ch.book = fr.book; } } catch (e) { } }
+      renderToc(); return;
+    }
     if (name === 'tocCur' || name === 'tocTop' || name === 'tocEnd' || name === 'tocLastTr') {
       var trs = pgB.querySelectorAll('.row.tr');
       var r = name === 'tocTop' ? pgB.querySelector('.row') : name === 'tocEnd' ? pgB.querySelector('.row:last-of-type') : name === 'tocLastTr' ? trs[trs.length - 1] : (pgB.querySelector('.row.cur') || trs[trs.length - 1]);

@@ -45,7 +45,12 @@
     if (name === 'tagAdd') { addTag(t.dataset.id, pn.querySelector('.tagin')); return; }
     if (name === 'tagDel') { var L3 = libAll(), w3 = L3[t.dataset.id]; if (w3 && w3.tags) { w3.tags = w3.tags.filter(function (x) { return x !== t.dataset.tag; }); gset('lib', L3); renderLibBody(); openWork(t.dataset.id); } return; }
     if (name === 'open') { openChapter(t.dataset.u, pageMode === 'lib' ? 'lib' : 'toc'); return; }
-    if (name === 'tocRefresh') { tocMem = {}; renderToc(); return; }
+    if (name === 'tocRefresh') { // 지금 화 페이지를 다시 읽어 그 페이지의 목차 링크로 (작품을 잘못 합쳐 다른 작품의 목차가 걸려 있어도 제자리로)
+      tocMem = {}; pgB.innerHTML = '<div class="spin">목차 불러오는 중</div>';
+      var tit = chapters[curIndex()] || lastItem();
+      if (tit) { try { var fr = await prefetch(tit.ch.url, 0); if (fr && !fr.err && fr.toc) { tit.ch.toc = fr.toc; if (fr.book) tit.ch.book = fr.book; } } catch (e) { } }
+      renderToc(); return;
+    }
     if (name === 'tocCur' || name === 'tocTop' || name === 'tocEnd' || name === 'tocLastTr') {
       var trs = pgB.querySelectorAll('.row.tr');
       var r = name === 'tocTop' ? pgB.querySelector('.row') : name === 'tocEnd' ? pgB.querySelector('.row:last-of-type') : name === 'tocLastTr' ? trs[trs.length - 1] : (pgB.querySelector('.row.cur') || trs[trs.length - 1]);
