@@ -341,9 +341,18 @@
     var t = ''; try { t = new TextDecoder().decode((r.response || new ArrayBuffer(0)).slice(0, 30000)); } catch (e) { }
     return /challenge-platform|cf-chl|cf_chl_opt|Just a moment\.\.\.|Enable JavaScript and cookies to continue|turnstile/i.test(t);
   }
+  // 지금 탭과 같은 사이트 주소면 지금 탭의 주소 모양으로 (www가 붙고 안 붙고만 다르면 같은 사이트로 봄: 다른 모양으로 요청하면 쿠키가 안 붙어 클라우드플레어에 막힘)
+  function sameUrl(u) {
+    try {
+      var x = new URL(u, location.href);
+      if (x.origin === location.origin) return x.href;
+      if (x.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '')) { x.protocol = location.protocol; x.host = location.host; return x.href; }
+    } catch (e) { }
+    return null;
+  }
   async function getDoc(u) {
-    var r = null, same = false;
-    try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    var r = null, same = false, su = sameUrl(u);
+    if (su) { same = true; u = su; }
     var r0 = null;
     if (same) { try { r = await pageXhr('GET', u, null, null, true); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
     if (same && !r) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r0 || r; r = null; } } catch (e) { r = null; } }

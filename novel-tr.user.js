@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.9
+// @version      2.4.10
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -405,9 +405,18 @@
     var t = ''; try { t = new TextDecoder().decode((r.response || new ArrayBuffer(0)).slice(0, 30000)); } catch (e) { }
     return /challenge-platform|cf-chl|cf_chl_opt|Just a moment\.\.\.|Enable JavaScript and cookies to continue|turnstile/i.test(t);
   }
+  // \uc9c0\uae08 \ud0ed\uacfc \uac19\uc740 \uc0ac\uc774\ud2b8 \uc8fc\uc18c\uba74 \uc9c0\uae08 \ud0ed\uc758 \uc8fc\uc18c \ubaa8\uc591\uc73c\ub85c (www\uac00 \ubd99\uace0 \uc548 \ubd99\uace0\ub9cc \ub2e4\ub974\uba74 \uac19\uc740 \uc0ac\uc774\ud2b8\ub85c \ubd04: \ub2e4\ub978 \ubaa8\uc591\uc73c\ub85c \uc694\uccad\ud558\uba74 \ucfe0\ud0a4\uac00 \uc548 \ubd99\uc5b4 \ud074\ub77c\uc6b0\ub4dc\ud50c\ub808\uc5b4\uc5d0 \ub9c9\ud798)
+  function sameUrl(u) {
+    try {
+      var x = new URL(u, location.href);
+      if (x.origin === location.origin) return x.href;
+      if (x.hostname.replace(/^www\./, '') === location.hostname.replace(/^www\./, '')) { x.protocol = location.protocol; x.host = location.host; return x.href; }
+    } catch (e) { }
+    return null;
+  }
   async function getDoc(u) {
-    var r = null, same = false;
-    try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    var r = null, same = false, su = sameUrl(u);
+    if (su) { same = true; u = su; }
     var r0 = null;
     if (same) { try { r = await pageXhr('GET', u, null, null, true); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
     if (same && !r) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r0 || r; r = null; } } catch (e) { r = null; } }
@@ -2764,7 +2773,7 @@
         if (!t || seen[u] || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return; seen[u] = 1; out.push({ u: u, t: t });
       });
     }
-    var CHU = /\.(s?html?|php)$|\/\d+\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
+    var CHU = /\.(s?html?|php)$|\/\d+([-_.]\d{1,2})?\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
     take(function (u) { return u.indexOf(dir) === 0 && CHU.test(u); });
     var dir2 = workId(String(tocUrl || '').replace(/[?#].*$/, '')); // \uc9c0\uae08 \ud654\uac00 \ubaa9\ucc28\uc640 \ub2e4\ub978 \ud3f4\ub354\uc5d0 \uc788\uc744 \ub54c(\ucd5c\uc2e0 \ud654 \uc0c1\uc790\uc758 \uc8fc\uc18c \ub4f1): \ubaa9\ucc28 \ud398\uc774\uc9c0 \ud3f4\ub354\ub85c
     if (out.length < 5 && dir2 && dir2 !== dir && dir2.length > 9) take(function (u) { return u.indexOf(dir2) === 0 && CHU.test(u); });
@@ -2823,7 +2832,7 @@
   }
   // \uc6cc\ub4dc\ud504\ub808\uc2a4 \uc18c\uc124 \ud14c\ub9c8(Madara \ub4f1): \ud654 \ubaa9\ub85d\uc744 \ub530\ub85c \uc694\uccad\ud574\uc11c \ubc1b\uc544 \uc634 (\uc791\ud488\uc8fc\uc18c/ajax/chapters/, \uc548 \ub418\uba74 admin-ajax)
   async function postDoc(u, body) {
-    var same = false; try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    var same = false, su = sameUrl(u); if (su) { same = true; u = su; }
     var hd = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, txt = null;
     if (same) { try { var r0 = await pageXhr('POST', u, body || '', hd, false); if (r0.status >= 200 && r0.status < 300) txt = r0.responseText || ''; } catch (e) { } }
     if (same && txt == null) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
@@ -2956,6 +2965,10 @@
     });
     return out;
   }
+  function decNum(t) {
+    var m = String(t || '').match(/^\s*(?:chapter|chap|ch\.?|episode|ep\.?|\u7b2c)?\s*(\d{1,4})\.(\d{1,2})(?!\d)\s*(?:\ud654|\u8a71|\u8bdd|\u7ae0)?\s*[-\u2013\u2014:\uff1a.]?\s*/i);
+    return m ? { n: m[1] + '.' + m[2], rest: t.slice(m[0].length).trim() } : null;
+  }
   function sortToc(list) {
     if (tocGrouped(list)) {
       var gi = {}, k = 0;
@@ -3054,14 +3067,15 @@
       if (isRead) readN++; if (tr) trN++;
       // \uc0ac\uc774\ud2b8\ub9c8\ub2e4(\uac19\uc740 \uc791\ud488 \uc548\uc5d0\uc11c\ub3c4) '027', '\uc81c027\ud654', '\u7b2c27\u7ae0 \u2026'\ucc98\ub7fc \uc81c\ubaa9 \ubaa8\uc591\uc774 \uc81c\uac01\uac01\uc774\ub77c: \ubc88\ud638 \uce78 + \uc18c\uc81c\ubaa9\uc73c\ub85c \ud1b5\uc77c
       var num = grp ? null : chNum(c.t); if (!grp && (num == null || num < 1)) num = tr ? chNum(tr.t) : null;
-      var subO = stripNum(c.t), subT = tr ? stripNum(tr.t) : '';
+      var dO = decNum(c.t), dT = tr ? decNum(tr.t) : null; // 18.1, 18.2\ucc98\ub7fc \ub098\ub220 \uc62c\ub9b0 \ud654: \ubc88\ud638 \uce78\uc5d0 '18.1\ud654', \uc18c\uc81c\ubaa9\uc5d0\uc11c '.1'\uc774 \ub0a8\uc9c0 \uc54a\uac8c
+      var subO = dO ? dO.rest : stripNum(c.t), subT = tr ? (dT ? dT.rest : stripNum(tr.t)) : '';
       if (LOADT.test(subO)) subO = ''; if (LOADT.test(subT)) subT = '';
       if (!subT && subO && TT[subO] && !badTitle(TT[subO])) subT = TT[subO]; else if (!subT && subO && needTT(subO)) ttMiss[subO] = 1; // \uc544\uc9c1 \ubc88\uc5ed \uc548 \ud55c \ud654\ub3c4 \ubaa9\ucc28 \uc81c\ubaa9\uc740 \ubbf8\ub9ac \ubc88\uc5ed\ud574 \ub454 \uac83\uc73c\ub85c
       if (subT && subCnt[subT] >= 3) subT = ''; // \uc800\uc7a5\uc774 \ub2e4\ub978 \ucc3d\uc5d0 \ub36e\uc5ec\ub3c4 \ud654\uba74\uc5d0\ub294 \uc548 \ubcf4\uc774\uac8c
       subT = applyRep(subT);
       var small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
-      var lab = num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '\ud654' : ''; if (lab) labSeen[num] = 1;
+      var lab = (dO || dT) ? (dO || dT).n + '\ud654' : num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '\ud654' : ''; if (lab && !(dO || dT)) labSeen[num] = 1;
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
         (c.extra && tr && !isCur ? '<span class="xdel" data-act="extraDel" data-u="' + esc(c.u) + '" aria-label="\uc774 \ubc88\uc5ed \uc9c0\uc6b0\uae30">' + I.x + '</span>' : '') +
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '\uc81c\ubaa9 \uc5c6\ub294 \ud654' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +

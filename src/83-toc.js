@@ -79,7 +79,7 @@
         if (!t || seen[u] || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return; seen[u] = 1; out.push({ u: u, t: t });
       });
     }
-    var CHU = /\.(s?html?|php)$|\/\d+\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
+    var CHU = /\.(s?html?|php)$|\/\d+([-_.]\d{1,2})?\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
     take(function (u) { return u.indexOf(dir) === 0 && CHU.test(u); });
     var dir2 = workId(String(tocUrl || '').replace(/[?#].*$/, '')); // 지금 화가 목차와 다른 폴더에 있을 때(최신 화 상자의 주소 등): 목차 페이지 폴더로
     if (out.length < 5 && dir2 && dir2 !== dir && dir2.length > 9) take(function (u) { return u.indexOf(dir2) === 0 && CHU.test(u); });
@@ -138,7 +138,7 @@
   }
   // 워드프레스 소설 테마(Madara 등): 화 목록을 따로 요청해서 받아 옴 (작품주소/ajax/chapters/, 안 되면 admin-ajax)
   async function postDoc(u, body) {
-    var same = false; try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
+    var same = false, su = sameUrl(u); if (su) { same = true; u = su; }
     var hd = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, txt = null;
     if (same) { try { var r0 = await pageXhr('POST', u, body || '', hd, false); if (r0.status >= 200 && r0.status < 300) txt = r0.responseText || ''; } catch (e) { } }
     if (same && txt == null) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
@@ -271,6 +271,10 @@
     });
     return out;
   }
+  function decNum(t) {
+    var m = String(t || '').match(/^\s*(?:chapter|chap|ch\.?|episode|ep\.?|第)?\s*(\d{1,4})\.(\d{1,2})(?!\d)\s*(?:화|話|话|章)?\s*[-–—:：.]?\s*/i);
+    return m ? { n: m[1] + '.' + m[2], rest: t.slice(m[0].length).trim() } : null;
+  }
   function sortToc(list) {
     if (tocGrouped(list)) {
       var gi = {}, k = 0;
@@ -369,14 +373,15 @@
       if (isRead) readN++; if (tr) trN++;
       // 사이트마다(같은 작품 안에서도) '027', '제027화', '第27章 …'처럼 제목 모양이 제각각이라: 번호 칸 + 소제목으로 통일
       var num = grp ? null : chNum(c.t); if (!grp && (num == null || num < 1)) num = tr ? chNum(tr.t) : null;
-      var subO = stripNum(c.t), subT = tr ? stripNum(tr.t) : '';
+      var dO = decNum(c.t), dT = tr ? decNum(tr.t) : null; // 18.1, 18.2처럼 나눠 올린 화: 번호 칸에 '18.1화', 소제목에서 '.1'이 남지 않게
+      var subO = dO ? dO.rest : stripNum(c.t), subT = tr ? (dT ? dT.rest : stripNum(tr.t)) : '';
       if (LOADT.test(subO)) subO = ''; if (LOADT.test(subT)) subT = '';
       if (!subT && subO && TT[subO] && !badTitle(TT[subO])) subT = TT[subO]; else if (!subT && subO && needTT(subO)) ttMiss[subO] = 1; // 아직 번역 안 한 화도 목차 제목은 미리 번역해 둔 것으로
       if (subT && subCnt[subT] >= 3) subT = ''; // 저장이 다른 창에 덮여도 화면에는 안 보이게
       subT = applyRep(subT);
       var small = subT && subO && subO !== subT ? subO : '';
       if (tr && !subT && !subO) noSub.push(c.u);
-      var lab = num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '화' : ''; if (lab) labSeen[num] = 1;
+      var lab = (dO || dT) ? (dO || dT).n + '화' : num != null && num >= 1 && num % 1 === 0 && !labSeen[num] ? num + '화' : ''; if (lab && !(dO || dT)) labSeen[num] = 1;
       return '<button class="row' + (isRead ? ' read' : '') + (isCur ? ' cur' : '') + (tr ? ' tr' : '') + '" data-act="open" data-u="' + esc(c.u) + '"><span class="rt">' +
         (c.extra && tr && !isCur ? '<span class="xdel" data-act="extraDel" data-u="' + esc(c.u) + '" aria-label="이 번역 지우기">' + I.x + '</span>' : '') +
         (lab ? '<i class="rn">' + lab + '</i>' : '') + esc(subT || subO || (lab ? '' : LOADT.test(c.t) ? '제목 없는 화' : c.t)) + (small ? '<small>' + esc(small) + '</small>' : '') + '</span>' +
