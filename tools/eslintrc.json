@@ -10,6 +10,7 @@
  },
  "globals": {
   "GM_getValue": "readonly",
+  "content": "readonly",
   "GM_setValue": "readonly",
   "GM_deleteValue": "readonly",
   "GM_listValues": "readonly",

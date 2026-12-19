@@ -302,6 +302,29 @@
     var m = String(t || '').match(PGRX); if (!m) return null;
     var n = +m[1], M = m[2] ? +m[2] : 0; return n >= 1 && n <= 99 && (!M || M >= n) ? { n: n, m: M } : null;
   }
+  // 페이지 자신이 보내는 것과 똑같은 요청 (파이어폭스 확장 안의 fetch는 확장이 보낸 요청으로 나가서, 클라우드플레어 확인을 통과한 뒤에도 막힘)
+  // 페이지의 XMLHttpRequest를 빌려 씀: 주고받는 값이 글자와 숫자뿐이라 확장과 페이지 사이를 문제없이 오감
+  function pageXhr(method, u, body, headers, binary) {
+    return new Promise(function (res, rej) {
+      var PX = null;
+      try { if (typeof content !== 'undefined' && content && content.XMLHttpRequest) PX = content.XMLHttpRequest; } catch (e) { }
+      try { if (!PX && typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.XMLHttpRequest) PX = unsafeWindow.XMLHttpRequest; } catch (e) { }
+      if (!PX) PX = XMLHttpRequest;
+      var x = new PX();
+      x.open(method, u, true);
+      if (binary) x.responseType = 'arraybuffer';
+      x.timeout = 20000;
+      Object.keys(headers || {}).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
+      x.onload = function () {
+        var buf = null, txt = null;
+        try { if (binary) { var rb = x.response; buf = new Uint8Array(new Uint8Array(rb)).buffer; } else txt = String(x.responseText); } catch (e) { return rej(e); }
+        res({ status: x.status, response: buf, responseText: txt, responseHeaders: String(x.getAllResponseHeaders() || '') });
+      };
+      x.onerror = function () { rej(new Error('요청 실패')); };
+      x.ontimeout = function () { rej(new Error('응답이 너무 오래 걸려요 (시간 초과)')); };
+      x.send(body == null ? null : String(body));
+    });
+  }
   // 같은 사이트 주소는 브라우저가 직접 요청(쿠키·보안 헤더가 그대로 붙어 403으로 막히는 일이 적고 빠름), 실패하면 확장 요청으로
   async function sameFetch(u) {
     var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { ac && ac.abort(); }, 20000);
@@ -322,7 +345,8 @@
     var r = null, same = false;
     try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
     var r0 = null;
-    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
+    if (same) { try { r = await pageXhr('GET', u, null, null, true); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
+    if (same && !r) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r0 || r; r = null; } } catch (e) { r = null; } }
     if (!r) r = await gxhr({ method: 'GET', url: u, responseType: 'arraybuffer', timeout: 30000, headers: { Referer: location.href } });
     if (r.status < 200 || r.status >= 300) {
       var er = new Error('페이지 불러오기 실패 ' + r.status);

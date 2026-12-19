@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.8
+// @version      2.4.9
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -366,6 +366,29 @@
     var m = String(t || '').match(PGRX); if (!m) return null;
     var n = +m[1], M = m[2] ? +m[2] : 0; return n >= 1 && n <= 99 && (!M || M >= n) ? { n: n, m: M } : null;
   }
+  // \ud398\uc774\uc9c0 \uc790\uc2e0\uc774 \ubcf4\ub0b4\ub294 \uac83\uacfc \ub611\uac19\uc740 \uc694\uccad (\ud30c\uc774\uc5b4\ud3ed\uc2a4 \ud655\uc7a5 \uc548\uc758 fetch\ub294 \ud655\uc7a5\uc774 \ubcf4\ub0b8 \uc694\uccad\uc73c\ub85c \ub098\uac00\uc11c, \ud074\ub77c\uc6b0\ub4dc\ud50c\ub808\uc5b4 \ud655\uc778\uc744 \ud1b5\uacfc\ud55c \ub4a4\uc5d0\ub3c4 \ub9c9\ud798)
+  // \ud398\uc774\uc9c0\uc758 XMLHttpRequest\ub97c \ube4c\ub824 \uc500: \uc8fc\uace0\ubc1b\ub294 \uac12\uc774 \uae00\uc790\uc640 \uc22b\uc790\ubfd0\uc774\ub77c \ud655\uc7a5\uacfc \ud398\uc774\uc9c0 \uc0ac\uc774\ub97c \ubb38\uc81c\uc5c6\uc774 \uc624\uac10
+  function pageXhr(method, u, body, headers, binary) {
+    return new Promise(function (res, rej) {
+      var PX = null;
+      try { if (typeof content !== 'undefined' && content && content.XMLHttpRequest) PX = content.XMLHttpRequest; } catch (e) { }
+      try { if (!PX && typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.XMLHttpRequest) PX = unsafeWindow.XMLHttpRequest; } catch (e) { }
+      if (!PX) PX = XMLHttpRequest;
+      var x = new PX();
+      x.open(method, u, true);
+      if (binary) x.responseType = 'arraybuffer';
+      x.timeout = 20000;
+      Object.keys(headers || {}).forEach(function (k) { x.setRequestHeader(k, headers[k]); });
+      x.onload = function () {
+        var buf = null, txt = null;
+        try { if (binary) { var rb = x.response; buf = new Uint8Array(new Uint8Array(rb)).buffer; } else txt = String(x.responseText); } catch (e) { return rej(e); }
+        res({ status: x.status, response: buf, responseText: txt, responseHeaders: String(x.getAllResponseHeaders() || '') });
+      };
+      x.onerror = function () { rej(new Error('\uc694\uccad \uc2e4\ud328')); };
+      x.ontimeout = function () { rej(new Error('\uc751\ub2f5\uc774 \ub108\ubb34 \uc624\ub798 \uac78\ub824\uc694 (\uc2dc\uac04 \ucd08\uacfc)')); };
+      x.send(body == null ? null : String(body));
+    });
+  }
   // \uac19\uc740 \uc0ac\uc774\ud2b8 \uc8fc\uc18c\ub294 \ube0c\ub77c\uc6b0\uc800\uac00 \uc9c1\uc811 \uc694\uccad(\ucfe0\ud0a4\u00b7\ubcf4\uc548 \ud5e4\ub354\uac00 \uadf8\ub300\ub85c \ubd99\uc5b4 403\uc73c\ub85c \ub9c9\ud788\ub294 \uc77c\uc774 \uc801\uace0 \ube60\ub984), \uc2e4\ud328\ud558\uba74 \ud655\uc7a5 \uc694\uccad\uc73c\ub85c
   async function sameFetch(u) {
     var ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { ac && ac.abort(); }, 20000);
@@ -386,7 +409,8 @@
     var r = null, same = false;
     try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
     var r0 = null;
-    if (same) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
+    if (same) { try { r = await pageXhr('GET', u, null, null, true); if (r.status < 200 || r.status >= 300) { r0 = r; r = null; } } catch (e) { r = null; } }
+    if (same && !r) { try { r = await sameFetch(u); if (r.status < 200 || r.status >= 300) { r0 = r0 || r; r = null; } } catch (e) { r = null; } }
     if (!r) r = await gxhr({ method: 'GET', url: u, responseType: 'arraybuffer', timeout: 30000, headers: { Referer: location.href } });
     if (r.status < 200 || r.status >= 300) {
       var er = new Error('\ud398\uc774\uc9c0 \ubd88\ub7ec\uc624\uae30 \uc2e4\ud328 ' + r.status);
@@ -2801,7 +2825,8 @@
   async function postDoc(u, body) {
     var same = false; try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
     var hd = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, txt = null;
-    if (same) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
+    if (same) { try { var r0 = await pageXhr('POST', u, body || '', hd, false); if (r0.status >= 200 && r0.status < 300) txt = r0.responseText || ''; } catch (e) { } }
+    if (same && txt == null) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
     if (txt == null) { var r2 = await gxhr({ method: 'POST', url: u, data: body || '', headers: hd, timeout: 30000 }); if (r2.status >= 200 && r2.status < 300) txt = r2.responseText || ''; }
     return txt == null ? null : new DOMParser().parseFromString(txt, 'text/html');
   }

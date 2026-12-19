@@ -140,7 +140,8 @@
   async function postDoc(u, body) {
     var same = false; try { same = new URL(u, location.href).origin === location.origin; } catch (e) { }
     var hd = { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' }, txt = null;
-    if (same) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
+    if (same) { try { var r0 = await pageXhr('POST', u, body || '', hd, false); if (r0.status >= 200 && r0.status < 300) txt = r0.responseText || ''; } catch (e) { } }
+    if (same && txt == null) { try { var r = await fetch(u, { method: 'POST', credentials: 'include', headers: hd, body: body || '' }); if (r.ok) txt = await r.text(); } catch (e) { } }
     if (txt == null) { var r2 = await gxhr({ method: 'POST', url: u, data: body || '', headers: hd, timeout: 30000 }); if (r2.status >= 200 && r2.status < 300) txt = r2.responseText || ''; }
     return txt == null ? null : new DOMParser().parseFromString(txt, 'text/html');
   }
