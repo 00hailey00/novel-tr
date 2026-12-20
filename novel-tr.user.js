@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.11
+// @version      2.4.12
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2511,6 +2511,7 @@
   var libTitleBusy = {};
   function libTouch(it) {
     var ch = it.ch, L = libAll(), w = L[ch.id] || { id: ch.id, read: {} };
+    if (w.book && SITENAME.test(w.book) && ch.book && ch.book !== w.book && !SITENAME.test(ch.book)) delete w.bookKo; // \uc608\uc804\uc5d0 \uc0ac\uc774\ud2b8 \uc774\ub984('52\u4e66\u5e93')\uc744 \uc791\ud488 \uc774\ub984\uc73c\ub85c \uc798\ubabb \uc7a1\uc558\uc73c\uba74 \ubc88\uc5ed\ud574 \ub454 \uc774\ub984\ub3c4 \ub2e4\uc2dc
     if (ch.book && !SITENAME.test(ch.book)) w.book = ch.book; else w.book = w.book || ''; w.toc = ch.toc || w.toc; w.ts = Date.now();
     w.last = { url: ch.url, title: it.title }; w.read = w.read || {}; w.read[ckey(ch.url)] = 1;
     L[ch.id] = w; gset('lib', L);

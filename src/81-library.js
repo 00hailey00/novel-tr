@@ -48,6 +48,7 @@
   var libTitleBusy = {};
   function libTouch(it) {
     var ch = it.ch, L = libAll(), w = L[ch.id] || { id: ch.id, read: {} };
+    if (w.book && SITENAME.test(w.book) && ch.book && ch.book !== w.book && !SITENAME.test(ch.book)) delete w.bookKo; // 예전에 사이트 이름('52书库')을 작품 이름으로 잘못 잡았으면 번역해 둔 이름도 다시
     if (ch.book && !SITENAME.test(ch.book)) w.book = ch.book; else w.book = w.book || ''; w.toc = ch.toc || w.toc; w.ts = Date.now();
     w.last = { url: ch.url, title: it.title }; w.read = w.read || {}; w.read[ckey(ch.url)] = 1;
     L[ch.id] = w; gset('lib', L);
