@@ -1,7 +1,7 @@
   // ===================== 작품 정보 (서재·목차용) =====================
   function workId(u) { return String(u).replace(/[?#].*$/, '').replace(/[^\/]*$/, ''); }
   // 작품 구분: ① 작품 이름 ② 작품(목차) 페이지 주소 ③ 주소의 폴더 — 사이트마다 주소 구조가 달라서 이름을 먼저 씀
-  var SITENAME = /(小[說説说]|[書书]城|[書书]屋|[書书]院|[書书]吧|閱讀|阅读|文學|文学|中文)(網|网|站|城)?$|(網|网|站)$|^(oop|www)\b/i;
+  var SITENAME = /(小[說説说]|[書书]城|[書书]屋|[書书]院|[書书]吧|[書书]库|[書书]庫|[書书]阁|[書书]閣|閱讀|阅读|文學|文学|中文)(網|网|站|城)?$|(網|网|站)$|^(oop|www)\b/i;
   // 합친 작품: 예전 작품 키로 들어오면 합친 쪽 키로 (walias: {예전 키: 새 키})
   function aliasOf(k) { var A = gget('walias', {}) || {}, n = 0; while (A[k] && n++ < 10) k = A[k]; return k; }
   function workKey(url, book, toc) { return aliasOf(workKey0(url, book, toc)); }
@@ -19,6 +19,9 @@
     if (b && b.textContent.trim().length > 1 && b.textContent.trim().length < 40) return b.textContent.trim();
     var bk = ((doc.title || '') + ' ' + chTitle).match(/《([^》]{1,40})》/);
     if (bk) return bk[1].trim();
+    // '书名_作者【完结+番外】(2)'처럼 한 작품을 쪽 번호로 이어 올리는 사이트(52书库 등): 밑줄 앞이 작품 이름
+    var sk = String(chTitle || '').match(/^\s*([^_【]{1,40}?)_([^_【(（]{1,16})【[^】]*】\s*(?:[(（]\d+[)）])?\s*$/);
+    if (sk) return sk[1].trim();
     // 빵부스러기 경로에서 화 주소 바로 윗단계(작품 페이지)로 가는 링크의 글자 (워드프레스 소설 사이트 등)
     try {
       var url0 = pageUrl || (doc.URL && doc.URL !== 'about:blank' ? doc.URL : location.href), up = String(url0).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
@@ -29,7 +32,7 @@
       }
     } catch (e) { }
     var parts = (doc.title || '').split(/\s*[_\-|–—,，]\s*/).map(function (x) { return x.trim(); })
-      .filter(function (x) { return x.length > 1 && x.length < (latLen(x) > x.length / 2 ? 160 : 40) && x !== chTitle && chTitle.indexOf(x) < 0 && !/第.+[章回节節]|小[說説说]|[書书]城|網|网|在[線线]|閱讀|阅读|中文|oop|\b(chapter|ch\.?\s*\d|episode|novel ?updates|light ?novels?|read ?online)\b/i.test(x); });
+      .filter(function (x) { return x.length > 1 && x.length < (latLen(x) > x.length / 2 ? 160 : 40) && x !== chTitle && chTitle.indexOf(x) < 0 && !/第.+[章回节節]|小[說説说]|[書书]城|[書书][库庫]|網|网|在[線线]|閱讀|阅读|中文|oop|\b(chapter|ch\.?\s*\d|episode|novel ?updates|light ?novels?|read ?online)\b/i.test(x); });
     return parts[0] || '';
   }
   function tocOf(doc, url, cands) {

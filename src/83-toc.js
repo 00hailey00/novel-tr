@@ -163,6 +163,10 @@
       if (!doc && !(err0 && err0.cf)) { doc = await getTocLive(tocUrl, chUrl); live = true; } // 사람인지 확인 화면은 숨은 창으로 못 넘기니 기다리지 않음
       if (!doc) throw err0 || new Error('목차 페이지를 열지 못했어요');
     }
+    if (parseToc(doc, tocUrl, chUrl, true).length < 3) { // 한 작품을 쪽으로 이어 올린 사이트: 목차가 따로 없어서 '尾页' 번호로 1쪽부터 끝 쪽까지
+      var sq = seqPages(doc, tocUrl); if (!sq && chUrl) { try { sq = seqPages(await getDoc(chUrl), chUrl); } catch (e) { } }
+      if (sq) return sq;
+    }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var md = await madaraToc(doc, tocUrl); if (md) doc = md; }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3 && chUrl) { // 화 페이지의 '화 고르기' 상자에 전체 목록이 있으면 그걸로 (숨은 창보다 빠름)
       try { var cd = await getDoc(chUrl); if (parseToc(cd, chUrl, chUrl, true).length >= 3 && cd.querySelector('select option')) { doc = cd; base = chUrl; tocUrl = chUrl; } } catch (e) { }
@@ -188,6 +192,21 @@
     }
     if (all.length < 3 && chUrl) { try { addList(await getDoc(chUrl), chUrl); } catch (e) { } } // 목차에서 못 찾으면 화 페이지의 '화 고르기' 상자에서
     return sortToc(dedupeSame(dropDupBlock(all)));
+  }
+  // 'X.html, X_2.html … X_N.html' 처럼 한 작품을 쪽으로 이어 올린 사이트(52书库 등): '尾页'(끝 쪽) 링크로 전체 쪽 목록을 만듦
+  var LASTP = /^\s*(尾[页頁]|末[页頁]|最[后後]一?[页頁]|last)\s*$/i;
+  function seqPages(doc, base) {
+    var a = [].filter.call(doc.querySelectorAll('a[href]'), function (x) { return LASTP.test(x.textContent); })[0];
+    if (!a) return null;
+    var lu; try { lu = new URL(a.getAttribute('href'), base).href.replace(/#.*$/, ''); } catch (e) { return null; }
+    var m = lu.match(/^(.*\/[^\/]*?)([_-])(\d+)(\.\w+)$/); if (!m) return null;
+    var n = +m[3], first = m[1] + m[4];
+    if (n < 3 || n > 5000) return null;
+    var b0 = String(base).replace(/#.*$/, ''); // 지금 페이지(목차로 쓴 주소)도 이 작품의 한 쪽이어야 함
+    if (b0 !== first && !(b0.indexOf(m[1] + m[2]) === 0 && /^\d+\.\w+$/.test(b0.slice((m[1] + m[2]).length)))) return null;
+    var out = [{ u: first, t: '1' }];
+    for (var i = 2; i <= n; i++) out.push({ u: m[1] + m[2] + i + m[4], t: String(i) });
+    return out;
   }
   // 목차 정렬: 사이트가 '최신 화부터' 보여주거나 '처음부터 읽기' 링크를 섞어 둬도 1화부터 차례대로
   var CN = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
