@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.12
+// @version      2.4.13
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -2861,10 +2861,11 @@
       if (!doc && !(err0 && err0.cf)) { doc = await getTocLive(tocUrl, chUrl); live = true; } // \uc0ac\ub78c\uc778\uc9c0 \ud655\uc778 \ud654\uba74\uc740 \uc228\uc740 \ucc3d\uc73c\ub85c \ubabb \ub118\uae30\ub2c8 \uae30\ub2e4\ub9ac\uc9c0 \uc54a\uc74c
       if (!doc) throw err0 || new Error('\ubaa9\ucc28 \ud398\uc774\uc9c0\ub97c \uc5f4\uc9c0 \ubabb\ud588\uc5b4\uc694');
     }
-    if (parseToc(doc, tocUrl, chUrl, true).length < 3) { // \ud55c \uc791\ud488\uc744 \ucabd\uc73c\ub85c \uc774\uc5b4 \uc62c\ub9b0 \uc0ac\uc774\ud2b8: \ubaa9\ucc28\uac00 \ub530\ub85c \uc5c6\uc5b4\uc11c '\u5c3e\u9875' \ubc88\ud638\ub85c 1\ucabd\ubd80\ud130 \ub05d \ucabd\uae4c\uc9c0
-      var sq = seqPages(doc, tocUrl); if (!sq && chUrl) { try { sq = seqPages(await getDoc(chUrl), chUrl); } catch (e) { } }
-      if (sq) return sq;
-    }
+    // \ud55c \uc791\ud488\uc744 \ucabd\uc73c\ub85c \uc774\uc5b4 \uc62c\ub9b0 \uc0ac\uc774\ud2b8: \ubaa9\ucc28\uac00 \ub530\ub85c \uc5c6\uc5b4\uc11c '\u5c3e\u9875' \ubc88\ud638\ub85c 1\ucabd\ubd80\ud130 \ub05d \ucabd\uae4c\uc9c0.
+    // \ud398\uc774\uc9c0 \uc544\ub798\uc758 '\ucd94\ucc9c \uc18c\uc124' \ubaa9\ub85d\uc774 \ubaa9\ucc28\ucc98\ub7fc \uc77d\ud788\ubbc0\ub85c \ubaa9\ucc28 \uc77d\uae30\ubcf4\ub2e4 \uba3c\uc800 \ubd04 (\uc9c0\uae08 \ud654\ub3c4 \uadf8 \ucabd\ub4e4 \uc911 \ud558\ub098\uc77c \ub54c\ub9cc)
+    var sq = seqPages(doc, tocUrl, chUrl);
+    if (!sq && chUrl && seqStem(chUrl) && seqStem(chUrl) === seqStem(tocUrl)) { try { sq = seqPages(await getDoc(chUrl), chUrl, chUrl); } catch (e) { } }
+    if (sq) return sq;
     if (parseToc(doc, tocUrl, chUrl, true).length < 3) { var md = await madaraToc(doc, tocUrl); if (md) doc = md; }
     if (parseToc(doc, tocUrl, chUrl, true).length < 3 && chUrl) { // \ud654 \ud398\uc774\uc9c0\uc758 '\ud654 \uace0\ub974\uae30' \uc0c1\uc790\uc5d0 \uc804\uccb4 \ubaa9\ub85d\uc774 \uc788\uc73c\uba74 \uadf8\uac78\ub85c (\uc228\uc740 \ucc3d\ubcf4\ub2e4 \ube60\ub984)
       try { var cd = await getDoc(chUrl); if (parseToc(cd, chUrl, chUrl, true).length >= 3 && cd.querySelector('select option')) { doc = cd; base = chUrl; tocUrl = chUrl; } } catch (e) { }
@@ -2893,15 +2894,18 @@
   }
   // 'X.html, X_2.html \u2026 X_N.html' \ucc98\ub7fc \ud55c \uc791\ud488\uc744 \ucabd\uc73c\ub85c \uc774\uc5b4 \uc62c\ub9b0 \uc0ac\uc774\ud2b8(52\u4e66\u5e93 \ub4f1): '\u5c3e\u9875'(\ub05d \ucabd) \ub9c1\ud06c\ub85c \uc804\uccb4 \ucabd \ubaa9\ub85d\uc744 \ub9cc\ub4e6
   var LASTP = /^\s*(\u5c3e[\u9875\u9801]|\u672b[\u9875\u9801]|\u6700[\u540e\u5f8c]\u4e00?[\u9875\u9801]|last)\s*$/i;
-  function seqPages(doc, base) {
+  // 'X.html'\uacfc 'X_7.html'\uc740 \ub458 \ub2e4 'X.html' \ubb36\uc74c
+  function seqStem(u) { var m = String(u).replace(/#.*$/, '').match(/^(.*\/[^\/_]*?)(?:[_-]\d+)?(\.\w+)$/); return m ? m[1] + m[2] : null; }
+  function seqPages(doc, base, chUrl) {
     var a = [].filter.call(doc.querySelectorAll('a[href]'), function (x) { return LASTP.test(x.textContent); })[0];
     if (!a) return null;
     var lu; try { lu = new URL(a.getAttribute('href'), base).href.replace(/#.*$/, ''); } catch (e) { return null; }
     var m = lu.match(/^(.*\/[^\/]*?)([_-])(\d+)(\.\w+)$/); if (!m) return null;
     var n = +m[3], first = m[1] + m[4];
     if (n < 3 || n > 5000) return null;
-    var b0 = String(base).replace(/#.*$/, ''); // \uc9c0\uae08 \ud398\uc774\uc9c0(\ubaa9\ucc28\ub85c \uc4f4 \uc8fc\uc18c)\ub3c4 \uc774 \uc791\ud488\uc758 \ud55c \ucabd\uc774\uc5b4\uc57c \ud568
-    if (b0 !== first && !(b0.indexOf(m[1] + m[2]) === 0 && /^\d+\.\w+$/.test(b0.slice((m[1] + m[2]).length)))) return null;
+    function inSeq(u) { var b0 = String(u).replace(/#.*$/, ''); return b0 === first || (b0.indexOf(m[1] + m[2]) === 0 && /^\d+\.\w+$/.test(b0.slice((m[1] + m[2]).length))); }
+    if (!inSeq(base)) return null; // \ubaa9\ucc28\ub85c \uc4f4 \uc8fc\uc18c\ub3c4, \uc9c0\uae08 \ud654\ub3c4 \uc774 \uc791\ud488\uc758 \ud55c \ucabd\uc774\uc5b4\uc57c \ud568 (\ubaa9\ucc28\uac00 \uc5ec\ub7ec \ucabd\uc778 \ubcf4\ud1b5 \uc0ac\uc774\ud2b8\uc640 \uad6c\ubd84)
+    if (chUrl && !inSeq(chUrl)) return null;
     var out = [{ u: first, t: '1' }];
     for (var i = 2; i <= n; i++) out.push({ u: m[1] + m[2] + i + m[4], t: String(i) });
     return out;
