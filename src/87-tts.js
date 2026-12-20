@@ -124,7 +124,8 @@
   // 2) 고른 음성이 실제로는 소리를 못 내는 것일 수 있어서 기본 한국어 음성으로 다시, 3) 그래도 안 되면 멈추고 알림
   function ttsUnstick(n, g, step) {
     if (g !== tts.gen || !tts.playing || tts.started) return;
-    if (step >= 3) { ttsLog('재생을 눌렀는데 읽기가 시작되지 않아요 (음성 엔진 응답 없음)'); ttsStop(true); toast('음성이 나오지 않아요. 휴대폰 설정의 TTS(텍스트 읽어주기) 엔진과 한국어 음성을 확인해 주세요'); return; }
+    if (SS.speaking) { ttsLog('시작 알림 없이 읽고 있음'); tts.started = true; return; } // 시작 알림(onstart)을 안 주는 엔진: 실제로 읽고 있으면 건드리지 않음
+    if (step >= 3) { ttsLog('재생을 눌렀는데 읽기가 시작되지 않아요 (음성 엔진 응답 없음)'); ttsStop(true); toast('음성이 나오지 않아요. 미디어 소리 크기와 휴대폰 설정의 텍스트 읽어주기(TTS)를 확인해 주세요'); return; }
     if (step === 1) { ttsLog('읽기가 시작되지 않아서 백그라운드 유지용 소리를 끄고 다시 시작'); tts.noKeep = true; keepAlive(false); }
     else { ttsLog('읽기가 시작되지 않아서 기본 한국어 음성으로 다시 시작'); tts.noVoice = true; tts.fixNote = '고른 음성이 소리를 내지 않아서 기본 음성으로 읽어요'; }
     var ns = ttsNodes(), i = ns.indexOf(n); if (i < 0) i = 0;
