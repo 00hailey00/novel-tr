@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.16
+// @version      2.4.17
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1768,8 +1768,58 @@
     }
     return null;
   }
+  // \uc6d0\ubb38 \uc904\uacfc \ubc88\uc5ed \ubb38\ub2e8 \uc787\uae30: \ubc88\uc5ed\uc774 \ubb38\ub2e8\uc744 \ud569\uce58\uac70\ub098 \ub098\ub204\uace0, \uc6d0\ubb38 \ucabd\uc5d0 \uc0ac\uc774\ud2b8 \uc548\ub0b4 \uc904\uc774 \ub07c\uc5b4 \uc788\uc5b4\ub3c4 \ub9de\uac8c.
+  // \uc704\uce58 \ube44\uc728\ub85c \uc9d0\uc791\ud558\uba74 \ubb38\ub2e8 \uc218\uac00 \uc870\uae08\ub9cc \ub2ec\ub77c\ub3c4 \ub4a4\ub85c \uac08\uc218\ub85d \uc5c9\ub6b1\ud55c \uc904\uc774 \ub098\uc634 \u2192 \uae38\uc774\uc640 \ub530\uc634\ud45c \uc218\ub85c \uc21c\uc11c\ub97c \uc9c0\ud0a4\uba70 \ub9de\ucd94\uae30 (Gale-Church \ubc29\uc2dd)
+  // \ub3cc\ub824\uc8fc\ub294 \uac12: \ubb38\ub2e8\ub9c8\ub2e4 [\uc6d0\ubb38 \uc2dc\uc791 \uc904, \ub05d \uc904(\ud3ec\ud568\ud558\uc9c0 \uc54a\uc74c)]
+  function alignSrc(lines, paras) {
+    var n = lines.length, m = paras.length;
+    function len(t) { return String(t || '').replace(/\s+/g, '').length; }
+    function qc(t) { return (String(t || '').match(/[\u201c\u201d"\u300c\u300d\u300e\u300f]/g) || []).length; }
+    var ls = lines.map(len), ps = paras.map(len), lq = lines.map(qc), pq = paras.map(qc);
+    var sl = ls.reduce(function (a, b) { return a + b; }, 0), sp = ps.reduce(function (a, b) { return a + b; }, 0), r = sp / Math.max(1, sl);
+    var W = m + 1, D = new Float64Array((n + 1) * W).fill(Infinity), B = new Int8Array((n + 1) * W);
+    var MV = [[1, 1, 0], [2, 1, 1.5], [1, 2, 1.5], [3, 1, 3], [1, 3, 3], [1, 0, 0], [0, 1, 0]];
+    D[0] = 0;
+    for (var i = 0; i <= n; i++) for (var j = 0; j <= m; j++) {
+      var d0 = D[i * W + j]; if (d0 === Infinity) continue;
+      for (var k = 0; k < MV.length; k++) {
+        var di = MV[k][0], dj = MV[k][1], i2 = i + di, j2 = j + dj; if (i2 > n || j2 > m) continue;
+        var cs = 0, ct = 0, qs = 0, qt = 0, x;
+        for (x = i; x < i2; x++) { cs += ls[x]; qs += lq[x]; }
+        for (x = j; x < j2; x++) { ct += ps[x]; qt += pq[x]; }
+        var c;
+        if (!dj) c = 2 + Math.sqrt(cs) / 2; // \ubc88\uc5ed\uc5d0 \uc5c6\ub294 \uc6d0\ubb38 \uc904 (\uc0ac\uc774\ud2b8 \uc548\ub0b4\ubb38 \ub4f1)
+        else if (!di) c = 2 + Math.sqrt(ct / Math.max(r, 0.1)) / 2; // \uc6d0\ubb38\uc5d0 \uc5c6\ub294 \ubc88\uc5ed \ubb38\ub2e8
+        else { var e = r * cs; c = MV[k][2] + 2.5 * Math.abs(ct - e) / Math.sqrt(e + ct + 8) + Math.abs(qs - qt); }
+        var v = d0 + c, at = i2 * W + j2;
+        if (v < D[at]) { D[at] = v; B[at] = k + 1; }
+      }
+    }
+    var out = new Array(m), ci = n, cj = m;
+    while (ci > 0 || cj > 0) {
+      var mv = MV[B[ci * W + cj] - 1]; if (!mv) break;
+      var pi = ci - mv[0], pj = cj - mv[1];
+      for (var y = pj; y < cj; y++) out[y] = [pi, ci];
+      ci = pi; cj = pj;
+    }
+    for (var z = 0; z < m; z++) if (!out[z]) out[z] = [0, 0];
+    return out;
+  }
+  function pickSrc(lines, sib, p) {
+    var j = sib.indexOf(p); if (j < 0) j = 0;
+    if (lines.length === sib.length) return lines[j];
+    var al = alignSrc(lines, sib.map(function (x) { return x.textContent; })), a = al[j];
+    if (a[1] > a[0]) return lines.slice(a[0], a[1]).join('\n');
+    // \uc6d0\ubb38\uc5d0 \uc9dd\uc774 \uc5c6\ub294 \ubb38\ub2e8: \uc55e\ub4a4 \ubb38\ub2e8\uc758 \uc6d0\ubb38 \uc0ac\uc774 \uc904
+    for (var d = 1; d < sib.length; d++) {
+      var b = al[j - d], c = al[j + d];
+      if (b && b[1] > b[0]) return lines[Math.min(lines.length - 1, b[1])];
+      if (c && c[1] > c[0]) return lines[Math.max(0, c[0] - 1)];
+    }
+    return lines[0];
+  }
   async function getSrc(it, p) {
-    var lines, sib, exact;
+    var lines, sib;
     if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
       lines = it.chunks[p._grp].filter(function (l) { return !/^\[\uc81c\ubaa9\]/.test(l); });
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
@@ -1778,10 +1828,7 @@
       sib = [].slice.call(it.sec.querySelectorAll('p.tr'));
     }
     if (!lines || !lines.length) return null;
-    var j = Math.max(0, sib.indexOf(p));
-    exact = lines.length === sib.length;
-    var k = exact ? j : Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1));
-    return exact ? lines[k] : lines.slice(Math.max(0, k - 1), k + 2).join('\n');
+    return pickSrc(lines, sib, p);
   }
   async function openSrc(p) {
     var it = itemOf(p); if (!it) return;
@@ -1927,8 +1974,7 @@
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
     } else { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
     if (!lines.length) return null;
-    var j = sib.indexOf(p); if (j < 0) j = 0;
-    return lines.length === sib.length ? lines[j] : lines[Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1))];
+    return pickSrc(lines, sib, p);
   }
 
   // \uc778\ubb3c \uc774\ub984 \uad50\uc815: \uc6d0\ubb38\uc758 \uc778\uba85 \ud55c\uc790 \u2192 \ud55c\uad6d \ud55c\uc790\uc74c, \ubc88\uc5ed\ubb38\uc5d0\uc11c \uc798\ubabb \uc4f4 \ud45c\uae30(\uc911\uad6d\uc5b4 \ubc1c\uc74c \ub4f1)\ub97c \ucc3e\uc544 \ubc14\uafc8 (\ub2e4\uc2dc \ubc88\uc5ed\ud558\uc9c0 \uc54a\uace0 \uae00\uc790\ub9cc \uad50\uccb4)

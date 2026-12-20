@@ -29,8 +29,58 @@
     }
     return null;
   }
+  // 원문 줄과 번역 문단 잇기: 번역이 문단을 합치거나 나누고, 원문 쪽에 사이트 안내 줄이 끼어 있어도 맞게.
+  // 위치 비율로 짐작하면 문단 수가 조금만 달라도 뒤로 갈수록 엉뚱한 줄이 나옴 → 길이와 따옴표 수로 순서를 지키며 맞추기 (Gale-Church 방식)
+  // 돌려주는 값: 문단마다 [원문 시작 줄, 끝 줄(포함하지 않음)]
+  function alignSrc(lines, paras) {
+    var n = lines.length, m = paras.length;
+    function len(t) { return String(t || '').replace(/\s+/g, '').length; }
+    function qc(t) { return (String(t || '').match(/[“”"「」『』]/g) || []).length; }
+    var ls = lines.map(len), ps = paras.map(len), lq = lines.map(qc), pq = paras.map(qc);
+    var sl = ls.reduce(function (a, b) { return a + b; }, 0), sp = ps.reduce(function (a, b) { return a + b; }, 0), r = sp / Math.max(1, sl);
+    var W = m + 1, D = new Float64Array((n + 1) * W).fill(Infinity), B = new Int8Array((n + 1) * W);
+    var MV = [[1, 1, 0], [2, 1, 1.5], [1, 2, 1.5], [3, 1, 3], [1, 3, 3], [1, 0, 0], [0, 1, 0]];
+    D[0] = 0;
+    for (var i = 0; i <= n; i++) for (var j = 0; j <= m; j++) {
+      var d0 = D[i * W + j]; if (d0 === Infinity) continue;
+      for (var k = 0; k < MV.length; k++) {
+        var di = MV[k][0], dj = MV[k][1], i2 = i + di, j2 = j + dj; if (i2 > n || j2 > m) continue;
+        var cs = 0, ct = 0, qs = 0, qt = 0, x;
+        for (x = i; x < i2; x++) { cs += ls[x]; qs += lq[x]; }
+        for (x = j; x < j2; x++) { ct += ps[x]; qt += pq[x]; }
+        var c;
+        if (!dj) c = 2 + Math.sqrt(cs) / 2; // 번역에 없는 원문 줄 (사이트 안내문 등)
+        else if (!di) c = 2 + Math.sqrt(ct / Math.max(r, 0.1)) / 2; // 원문에 없는 번역 문단
+        else { var e = r * cs; c = MV[k][2] + 2.5 * Math.abs(ct - e) / Math.sqrt(e + ct + 8) + Math.abs(qs - qt); }
+        var v = d0 + c, at = i2 * W + j2;
+        if (v < D[at]) { D[at] = v; B[at] = k + 1; }
+      }
+    }
+    var out = new Array(m), ci = n, cj = m;
+    while (ci > 0 || cj > 0) {
+      var mv = MV[B[ci * W + cj] - 1]; if (!mv) break;
+      var pi = ci - mv[0], pj = cj - mv[1];
+      for (var y = pj; y < cj; y++) out[y] = [pi, ci];
+      ci = pi; cj = pj;
+    }
+    for (var z = 0; z < m; z++) if (!out[z]) out[z] = [0, 0];
+    return out;
+  }
+  function pickSrc(lines, sib, p) {
+    var j = sib.indexOf(p); if (j < 0) j = 0;
+    if (lines.length === sib.length) return lines[j];
+    var al = alignSrc(lines, sib.map(function (x) { return x.textContent; })), a = al[j];
+    if (a[1] > a[0]) return lines.slice(a[0], a[1]).join('\n');
+    // 원문에 짝이 없는 문단: 앞뒤 문단의 원문 사이 줄
+    for (var d = 1; d < sib.length; d++) {
+      var b = al[j - d], c = al[j + d];
+      if (b && b[1] > b[0]) return lines[Math.min(lines.length - 1, b[1])];
+      if (c && c[1] > c[0]) return lines[Math.max(0, c[0] - 1)];
+    }
+    return lines[0];
+  }
   async function getSrc(it, p) {
-    var lines, sib, exact;
+    var lines, sib;
     if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
       lines = it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); });
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
@@ -39,10 +89,7 @@
       sib = [].slice.call(it.sec.querySelectorAll('p.tr'));
     }
     if (!lines || !lines.length) return null;
-    var j = Math.max(0, sib.indexOf(p));
-    exact = lines.length === sib.length;
-    var k = exact ? j : Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1));
-    return exact ? lines[k] : lines.slice(Math.max(0, k - 1), k + 2).join('\n');
+    return pickSrc(lines, sib, p);
   }
   async function openSrc(p) {
     var it = itemOf(p); if (!it) return;
@@ -188,8 +235,7 @@
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
     } else { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
     if (!lines.length) return null;
-    var j = sib.indexOf(p); if (j < 0) j = 0;
-    return lines.length === sib.length ? lines[j] : lines[Math.round(j * (lines.length - 1) / Math.max(1, sib.length - 1))];
+    return pickSrc(lines, sib, p);
   }
 
   // 인물 이름 교정: 원문의 인명 한자 → 한국 한자음, 번역문에서 잘못 쓴 표기(중국어 발음 등)를 찾아 바꿈 (다시 번역하지 않고 글자만 교체)
