@@ -47,10 +47,11 @@
   }
   function ttsUtter(n, gen) {
     var u = new SpeechSynthesisUtterance(ttsTextOf(n)), v = ttsVoice();
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'ko-KR';
+    if (v && !tts.noVoice) { u.voice = v; u.lang = v.lang; } else u.lang = 'ko-KR';
     u.rate = prefs.ttsRate || 1;
     u.onstart = function () {
       if (gen !== tts.gen) return;
+      if (!tts.started) { tts.started = true; clearTimeout(tts.startT); if (tts.fixNote) { toast(tts.fixNote); tts.fixNote = ''; } }
       tts.cur = n; ttsMark(n); ttsMedia();
       var k = tts.queued.indexOf(n);
       if (k >= 0 && tts.queued.length - k <= 3) ttsFill(); // 끝이 가까우면 뒤에 더 넣기 (번역이 더 나왔거나 다음 화)
@@ -115,6 +116,23 @@
     try { SS.resume(); } catch (e) { } // 예전에 pause()가 걸려 있던 엔진 깨우기
     tts.cur = n; ttsMark(n); ttsWake(true); keepAlive(true); ttsMedia(); ttsBarSync();
     ttsAhead(n);
+    tts.started = false; clearTimeout(tts.startT);
+    var g0 = tts.gen; tts.startT = setTimeout(function () { ttsUnstick(n, g0, 1); }, 2500);
+  }
+  // 재생을 눌렀는데 첫 문단이 시작되지 않고 멈춰 있을 때 (재생 버튼만 바뀌고 소리가 안 남):
+  // 1) 백그라운드 유지용 소리가 TTS 엔진의 소리 차례를 뺏었을 수 있어서 그 소리를 끄고 다시,
+  // 2) 고른 음성이 실제로는 소리를 못 내는 것일 수 있어서 기본 한국어 음성으로 다시, 3) 그래도 안 되면 멈추고 알림
+  function ttsUnstick(n, g, step) {
+    if (g !== tts.gen || !tts.playing || tts.started) return;
+    if (step >= 3) { ttsLog('재생을 눌렀는데 읽기가 시작되지 않아요 (음성 엔진 응답 없음)'); ttsStop(true); toast('음성이 나오지 않아요. 휴대폰 설정의 TTS(텍스트 읽어주기) 엔진과 한국어 음성을 확인해 주세요'); return; }
+    if (step === 1) { ttsLog('읽기가 시작되지 않아서 백그라운드 유지용 소리를 끄고 다시 시작'); tts.noKeep = true; keepAlive(false); }
+    else { ttsLog('읽기가 시작되지 않아서 기본 한국어 음성으로 다시 시작'); tts.noVoice = true; tts.fixNote = '고른 음성이 소리를 내지 않아서 기본 음성으로 읽어요'; }
+    var ns = ttsNodes(), i = ns.indexOf(n); if (i < 0) i = 0;
+    tts.gen++; try { SS.cancel(); } catch (e) { }
+    tts.queued = ns.slice(i);
+    tts.queued.forEach(function (x) { SS.speak(ttsUtter(x, tts.gen)); });
+    try { SS.resume(); } catch (e) { }
+    var g1 = tts.gen; tts.startT = setTimeout(function () { ttsUnstick(n, g1, step + 1); }, 3000);
   }
   function ttsPause() { // 멈추고 지금 문단을 기억 (다시 재생하면 그 문단 처음부터)
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
@@ -134,6 +152,7 @@
   function keepAlive(on) {
     try {
       if (on) {
+        if (tts.noKeep) return; // 이 탭에서 TTS와 부딪혔던 적이 있으면 다시 틀지 않음
         if (!keepAudio) {
           var sr = 8000, n = sr * 2, buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf), w = function (o, s) { for (var i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
           w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
@@ -186,7 +205,7 @@
         '<button class="tt" data-act="ttsOpt" data-k="ttsAuto"><span>다 읽으면 다음 화로</span><i class="gtg' + (prefs.ttsAuto ? ' on' : '') + '"></i></button>' +
         '<button class="tt" data-act="ttsOpt" data-k="ttsWake"><span>읽는 동안 화면 켜 두기</span><i class="gtg' + (prefs.ttsWake ? ' on' : '') + '"></i></button></div>' : '');
     var sel = ttsBar.querySelector('.ttsv');
-    if (sel) sel.onchange = function () { prefs.ttsVoice = sel.value; savePrefs(); if (tts.playing) ttsFrom(tts.cur); };
+    if (sel) sel.onchange = function () { prefs.ttsVoice = sel.value; tts.noVoice = false; savePrefs(); if (tts.playing) ttsFrom(tts.cur); };
     var tb = root.querySelector('.ttsb'); if (tb) tb.classList.toggle('on', tts.on);
   }
   function ttsRate(d) { // 0.5~2배, 0.1씩. 읽는 중이면 잠깐 뒤 지금 문단부터 새 속도로
