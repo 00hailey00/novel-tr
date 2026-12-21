@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.18
+// @version      2.4.19
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -54,6 +54,12 @@
   // \uc124\uc815 \ud398\uc774\uc9c0\ub294 \uc544\ub798\uc758 \uc0c1\uc218\ub4e4\uc774 \ub2e4 \uc900\ube44\ub41c \ub4a4(60-boot.js)\uc5d0 \uadf8\ub9bc. \uc5ec\uae30\uc11c \ubc14\ub85c \uadf8\ub9ac\uba74 HEDGE_MS \uac19\uc740 \uac12\uc774 \uc544\uc9c1 \ube44\uc5b4 \uc788\uc74c
   var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
+  // \uc0ac\uc774\ud2b8\uac00 \uc8fc\uc18c \ub4a4\uc758 #nvtr\ub97c \uc9c0\uc6cc \ubc84\ub9ac\ub294 \uacbd\uc6b0(\uad6c\uae00 \ub4f1): \ubc29\uae08 '\ubc88\uc5ed\ud558\uae30'\ub97c \ub204\ub978 \uac19\uc740 \uc0ac\uc774\ud2b8 \ud0ed\uc774\uba74 \uadf8 \ud45c\uc2dc\ub85c \ubd04
+  if (VIA_HASH && window.name === READER) gdel('launch');
+  else if (!VIA_HASH && window.name === READER) {
+    var lch = gget('launch', null);
+    if (lch && Date.now() - lch.t < 20000 && lch.h === location.hostname) { VIA_HASH = true; gdel('launch'); }
+  }
   var LIB_ONLY = location.hash === '#nvtrlib'; // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774 \uc11c\uc7ac\ub9cc (\uc124\uc815 \ud398\uc774\uc9c0\uc758 '\ubc88\uc5ed\ud574 \ub454 \uae00 \ubcf4\uae30')
   if (LIB_ONLY) ON_SETTINGS = false;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
@@ -4154,7 +4160,7 @@
     var t = body.textContent, hn = hanCount(t);
     return hn >= 250 && hn / Math.max(1, t.replace(/\s/g, '').length) > 0.3 ? body : null;
   }
-  function openReader() { window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
+  function openReader() { gset('launch', { h: location.hostname, t: Date.now() }); window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
   function addMenus(shown, show) {
     if (typeof GM_registerMenuCommand !== 'function') return;
     try {

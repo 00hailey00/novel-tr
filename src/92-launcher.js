@@ -23,7 +23,7 @@
     var t = body.textContent, hn = hanCount(t);
     return hn >= 250 && hn / Math.max(1, t.replace(/\s/g, '').length) > 0.3 ? body : null;
   }
-  function openReader() { window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
+  function openReader() { gset('launch', { h: location.hostname, t: Date.now() }); window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
   function addMenus(shown, show) {
     if (typeof GM_registerMenuCommand !== 'function') return;
     try {

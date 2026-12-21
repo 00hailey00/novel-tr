@@ -33,6 +33,12 @@
   // 설정 페이지는 아래의 상수들이 다 준비된 뒤(60-boot.js)에 그림. 여기서 바로 그리면 HEDGE_MS 같은 값이 아직 비어 있음
   var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
+  // 사이트가 주소 뒤의 #nvtr를 지워 버리는 경우(구글 등): 방금 '번역하기'를 누른 같은 사이트 탭이면 그 표시로 봄
+  if (VIA_HASH && window.name === READER) gdel('launch');
+  else if (!VIA_HASH && window.name === READER) {
+    var lch = gget('launch', null);
+    if (lch && Date.now() - lch.t < 20000 && lch.h === location.hostname) { VIA_HASH = true; gdel('launch'); }
+  }
   var LIB_ONLY = location.hash === '#nvtrlib'; // 번역할 페이지 없이 서재만 (설정 페이지의 '번역해 둔 글 보기')
   if (LIB_ONLY) ON_SETTINGS = false;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
