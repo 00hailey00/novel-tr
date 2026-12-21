@@ -6,7 +6,18 @@
     if (name === 'ttsStop') { ttsStop(true); return; }
     if (name === 'ttsClose') { ttsStop(false); return; }
     if (name === 'ttsRate') { ttsRate(+t.dataset.v); return; }
-    if (name === 'ttsSleep') { var sv = t.dataset.v; ttsSleepSet(sv === '' ? null : sv === 'end' ? 'end' : +sv); if (sv === 'end' && !tts.sleep) toast('읽는 화를 찾지 못했어요'); else if (sv) toast(sv === 'end' ? '이 화를 다 읽으면 멈춰요' : (sv >= 60 ? sv / 60 + '시간' : sv + '분') + ' 뒤에 멈춰요'); ttsBarSync(); return; }
+    if (name === 'ttsSleep') {
+      var sv = t.dataset.v;
+      if (sv === 'c') { tts.sleepEdit = !tts.sleepEdit; ttsBarSync(); if (tts.sleepEdit) { var hi = ttsBar.querySelector('.tsh'); if (hi) hi.focus(); } return; }
+      tts.sleepEdit = false; ttsSleepSet(sv === '' ? null : sv === 'end' ? 'end' : +sv);
+      if (sv === 'end' && !tts.sleep) toast('읽는 화를 찾지 못했어요'); else if (sv) toast(sv === 'end' ? '이 화를 다 읽으면 멈춰요' : fmtMin(+sv) + ' 뒤에 멈춰요');
+      ttsBarSync(); return;
+    }
+    if (name === 'ttsSleepGo') { // 직접 정한 시간으로 켜기
+      var hh = parseInt((ttsBar.querySelector('.tsh') || {}).value, 10) || 0, mi = parseInt((ttsBar.querySelector('.tsm') || {}).value, 10) || 0, tot = Math.min(24 * 60, Math.max(0, hh * 60 + mi));
+      if (tot < 1) { toast('1분 이상으로 정해 주세요'); return; }
+      prefs.ttsSleepC = tot; savePrefs(); tts.sleepEdit = false; ttsSleepSet(tot, 'c'); toast(fmtMin(tot) + ' 뒤에 멈춰요'); ttsBarSync(); return;
+    }
     if (name === 'ttsMore') { tts.more = !tts.more; ttsBarSync(); return; }
     if (name === 'ttsOpt') { var ok = t.dataset.k; prefs[ok] = prefs[ok] ? 0 : 1; savePrefs(); ttsBarSync(); if (ok === 'ttsWake') ttsWake(!!prefs.ttsWake); return; }
     if (name === 'fs') { toggleFs(); return; } // 탭한 그 순간에 바로 불러야 브라우저가 허락함 (기다림 없이)

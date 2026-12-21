@@ -1,4 +1,4 @@
-// 듣기 예약 꺼짐: (1) 15분 뒤 멈춤 (시계를 앞당겨 확인), (2) 이 화 끝까지: 다음 화로 넘어가지 않고 멈춤, 다시 재생하면 다음 화부터
+// 듣기 예약 꺼짐: (0) 직접 정한 시간 (1) 15분 뒤 멈춤 (시계를 앞당겨 확인), (2) 이 화 끝까지: 다음 화로 넘어가지 않고 멈춤, 다시 재생하면 다음 화부터
 // 듣기 자동 넘김을 미리: 지금 화를 읽는 동안 다음 화를 불러와 번역해 대기열 뒤에 넣어 둠 (화면이 꺼져도 이어 읽게). 알림 막대 정보(Media Session)
 const L = require('./lib.js');
 const FAKE = `(() => {
@@ -35,7 +35,11 @@ async function start(ctx) {
   const { b, ctx } = await L.setup();
   await ctx.addInitScript(FAKE);
   let R = await start(ctx);
-  await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(300); await R.locator('[data-act=ttsSleep][data-v="180"]').tap(); await R.waitForTimeout(200); console.log('3시간 chip:', await R.locator('.tsl').textContent()); await R.screenshot({ path: '/tmp/sleep3.png' }); await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(200);
+  await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(300); await R.locator('[data-act=ttsSleep][data-v="c"]').tap(); await R.waitForTimeout(200);
+  console.log('직접: default', await R.locator('.tsh').inputValue(), '시간', await R.locator('.tsm').inputValue(), '분');
+  await R.locator('.tsh').fill('2'); await R.locator('.tsm').fill('45'); await R.screenshot({ path: '/tmp/sleepc.png' });
+  await R.locator('[data-act=ttsSleepGo]').tap(); await R.waitForTimeout(200);
+  console.log('직접 2:45 chip:', await R.locator('.tsl').textContent(), '| on', await R.locator('[data-act=ttsSleep].on').textContent(), '| saved', await R.evaluate(() => JSON.parse(localStorage.__gm_nvtrPrefs).ttsSleepC)); await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(200);
   console.log('15분: chip', await R.locator('.tsl').textContent(), '| on', await R.locator('[data-act=ttsSleep].on').textContent());
   const n0 = await R.evaluate(() => __tts.spoken.length);
   await R.evaluate(() => { const real = Date.now; const off = 16 * 60000; Date.now = () => real() + off; });

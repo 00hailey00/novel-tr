@@ -166,17 +166,18 @@
     if (tts.playing) ttsPause();
     toast(was && was.sec ? '이 화를 다 읽어서 멈췄어요' : '예약 꺼짐 시간이 되어 멈췄어요');
   }
+  function fmtMin(m) { return m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + m % 60 + '분' : '') : m + '분'; }
   function ttsSleepLeft() {
     var s = tts.sleep; if (!s) return '';
     if (s.sec) return '이 화 끝';
-    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + m % 60 + '분' : '') : m + '분';
+    return fmtMin(Math.max(0, Math.ceil((s.at - Date.now()) / 60000)));
   }
-  function ttsSleepSet(v) { // v: null(끔), 분(숫자), 'end'(이 화 끝까지)
+  function ttsSleepSet(v, tag) { // v: null(끔), 분(숫자), 'end'(이 화 끝까지). tag: 어느 버튼이 켜졌는지 ('c' = 직접 정함)
     clearInterval(tts.sleepT); tts.sleep = null;
     if (v === 'end') {
       var n = tts.cur || ttsFirstVisible(), it = n && chapters.filter(function (c) { return c.sec.contains(n); })[0];
       if (it) tts.sleep = { sec: it.sec, v: 'end' };
-    } else if (v) tts.sleep = { at: Date.now() + v * 60000, v: v };
+    } else if (v) tts.sleep = { at: Date.now() + v * 60000, v: tag || v };
     if (tts.sleep && tts.sleep.at) tts.sleepT = setInterval(function () {
       if (!tts.sleep) return clearInterval(tts.sleepT);
       if (Date.now() >= tts.sleep.at) { if (tts.playing) ttsSleepFire(); else ttsSleepSet(null); ttsBarSync(); return; }
@@ -208,12 +209,17 @@
       '<button class="tb" data-act="ttsClose" aria-label="닫기">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>음성<select class="ttsv">' + (vs.length ? '' : '<option>음성 목록을 기다리는 중…</option>') +
         (ko.length ? '<optgroup label="한국어">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="다른 언어">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
-        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], [180, '3시간'], ['end', '이 화 끝']].map(function (o) {
-          var on = o[0] === '' ? !tts.sleep : !!(tts.sleep && tts.sleep.v === o[0]);
+        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], ['end', '이 화 끝'], ['c', '직접']].map(function (o) {
+          var on = o[0] === 'c' ? !!(tts.sleepEdit || (tts.sleep && tts.sleep.v === 'c')) : o[0] === '' ? !tts.sleep && !tts.sleepEdit : !!(tts.sleep && tts.sleep.v === o[0]);
           return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
-        }).join('') + '</span></div>' +
+        }).join('') + '</span>' +
+        (tts.sleepEdit ? (function () { var cm = prefs.ttsSleepC || 90; // 직접 정하기: 시간과 분
+          return '<span class="tsc"><input class="tsh" type="number" inputmode="numeric" min="0" max="23" value="' + Math.floor(cm / 60) + '" aria-label="시간"><i>시간</i>' +
+            '<input class="tsm" type="number" inputmode="numeric" min="0" max="59" value="' + cm % 60 + '" aria-label="분"><i>분 뒤</i><button data-act="ttsSleepGo">켜기</button></span>'; })() : '') +
+        '</div>' +
         '<button class="tt" data-act="ttsOpt" data-k="ttsAuto"><span>다 읽으면 다음 화로</span><i class="gtg' + (prefs.ttsAuto ? ' on' : '') + '"></i></button>' +
         '<button class="tt" data-act="ttsOpt" data-k="ttsWake"><span>읽는 동안 화면 켜 두기</span><i class="gtg' + (prefs.ttsWake ? ' on' : '') + '"></i></button></div>' : '');
+    [].forEach.call(ttsBar.querySelectorAll('.tsc input'), function (x) { x.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); var g = ttsBar.querySelector('[data-act=ttsSleepGo]'); if (g) g.click(); } }; });
     var sel = ttsBar.querySelector('.ttsv');
     if (sel) sel.onchange = function () { prefs.ttsVoice = sel.value; tts.noVoice = false; savePrefs(); if (tts.playing) ttsFrom(tts.cur); };
     var tb = root.querySelector('.ttsb'); if (tb) tb.classList.toggle('on', tts.on);
