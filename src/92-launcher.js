@@ -24,10 +24,12 @@
     return hn >= 250 && hn / Math.max(1, t.replace(/\s/g, '').length) > 0.3 ? body : null;
   }
   function openReader() { gset('launch', { h: location.hostname, t: Date.now() }); window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
+  function openLibrary() { gset('launch', { h: location.hostname, t: Date.now(), lib: 1 }); window.open(location.href.split('#')[0] + '#nvtrlib', READER); } // 번역 버튼을 꾹 누르면: 이 페이지는 두고 서재만
   function addMenus(shown, show) {
     if (typeof GM_registerMenuCommand !== 'function') return;
     try {
       GM_registerMenuCommand('이 페이지 번역하기', openReader);
+      GM_registerMenuCommand('서재 열기', openLibrary);
       var m = siteMode();
       if (m !== 'on') GM_registerMenuCommand('이 사이트에서 번역 버튼 항상 보이기', function () { setSiteMode('on'); show(true); });
       if (m !== 'off') GM_registerMenuCommand('이 사이트에서 번역 버튼 숨기기', function () { setSiteMode('off'); show(false); });
@@ -70,23 +72,33 @@
       'background:rgba(30,31,36,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);' +
       'box-shadow:0 6px 18px rgba(0,0,0,.22),0 1px 3px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .15s;' +
       'font:600 14.5px/1 -apple-system,"Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;letter-spacing:-.01em;color:#f4f4f5}' +
-      'button:active{transform:scale(.94)}svg{width:18px;height:18px;fill:none;stroke:#a9c4ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}</style>' +
+      'button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}button:active{transform:scale(.94)}svg{width:18px;height:18px;fill:none;stroke:#a9c4ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}</style>' +
       '<button aria-label="번역"><svg viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>번역</button>';
-    var b = r.querySelector('button'), down = null, drag = false;
+    var b = r.querySelector('button'), down = null, drag = false, lpT = 0, lpDone = false;
     function go() { openReader(); }
-    b.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: h.getBoundingClientRect().top }; drag = false; try { b.setPointerCapture(e.pointerId); } catch (x) { } e.stopPropagation(); }, true);
+    b.addEventListener('pointerdown', function (e) {
+      down = { x: e.clientX, y: e.clientY, t: h.getBoundingClientRect().top }; drag = false; lpDone = false;
+      try { b.setPointerCapture(e.pointerId); } catch (x) { } e.stopPropagation();
+      clearTimeout(lpT); lpT = setTimeout(function () { // 꾹 누름(0.6초, 끌지 않음): 서재
+        if (!down || drag) return;
+        lpDone = true; try { navigator.vibrate && navigator.vibrate(15); } catch (x) { }
+        openLibrary();
+      }, 600);
+    }, true);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
     b.addEventListener('pointermove', function (e) {
       if (!down) return;
-      if (!drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) drag = true;
+      if (!drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { drag = true; clearTimeout(lpT); }
       if (drag) { h.style.transition = 'none'; h.style.top = Math.max(10, Math.min(window.innerHeight - 54, down.t + e.clientY - down.y)) + 'px'; h.style.left = (e.clientX - h.offsetWidth / 2) + 'px'; h.style.right = 'auto'; }
     }, true);
     b.addEventListener('pointerup', function (e) {
       e.stopPropagation(); e.preventDefault();
+      clearTimeout(lpT);
       if (down && drag) { pos = { s: e.clientX < window.innerWidth / 2 ? 'l' : 'r', y: h.getBoundingClientRect().top / window.innerHeight }; gset('lpos', pos); place(); }
-      else if (down) go();
+      else if (down && !lpDone) go();
       down = null; drag = false;
     }, true);
-    b.addEventListener('pointercancel', function () { if (drag) place(); down = null; drag = false; }, true);
+    b.addEventListener('pointercancel', function () { clearTimeout(lpT); if (drag) place(); down = null; drag = false; }, true);
     b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, true);
     // 읽느라 아래로 스크롤하는 동안은 옅게, 멈추거나 위로 올리면 다시 또렷하게
     var lastY = window.scrollY, idle = 0;

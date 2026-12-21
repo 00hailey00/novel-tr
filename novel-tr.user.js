@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.23
+// @version      2.4.24
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -54,13 +54,13 @@
   // \uc124\uc815 \ud398\uc774\uc9c0\ub294 \uc544\ub798\uc758 \uc0c1\uc218\ub4e4\uc774 \ub2e4 \uc900\ube44\ub41c \ub4a4(60-boot.js)\uc5d0 \uadf8\ub9bc. \uc5ec\uae30\uc11c \ubc14\ub85c \uadf8\ub9ac\uba74 HEDGE_MS \uac19\uc740 \uac12\uc774 \uc544\uc9c1 \ube44\uc5b4 \uc788\uc74c
   var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
+  var LIB_ONLY = location.hash === '#nvtrlib'; // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774 \uc11c\uc7ac\ub9cc (\uc124\uc815 \ud398\uc774\uc9c0\uc758 '\ubc88\uc5ed\ud574 \ub454 \uae00 \ubcf4\uae30', \ubc88\uc5ed \ubc84\ud2bc \uafb9 \ub204\ub974\uae30)
   // \uc0ac\uc774\ud2b8\uac00 \uc8fc\uc18c \ub4a4\uc758 #nvtr\ub97c \uc9c0\uc6cc \ubc84\ub9ac\ub294 \uacbd\uc6b0(\uad6c\uae00 \ub4f1): \ubc29\uae08 '\ubc88\uc5ed\ud558\uae30'\ub97c \ub204\ub978 \uac19\uc740 \uc0ac\uc774\ud2b8 \ud0ed\uc774\uba74 \uadf8 \ud45c\uc2dc\ub85c \ubd04
   if (VIA_HASH && window.name === READER) gdel('launch');
   else if (!VIA_HASH && window.name === READER) {
     var lch = gget('launch', null);
-    if (lch && Date.now() - lch.t < 20000 && lch.h === location.hostname) { VIA_HASH = true; gdel('launch'); }
+    if (lch && Date.now() - lch.t < 20000 && lch.h === location.hostname) { VIA_HASH = true; if (lch.lib) LIB_ONLY = true; gdel('launch'); }
   }
-  var LIB_ONLY = location.hash === '#nvtrlib'; // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774 \uc11c\uc7ac\ub9cc (\uc124\uc815 \ud398\uc774\uc9c0\uc758 '\ubc88\uc5ed\ud574 \ub454 \uae00 \ubcf4\uae30')
   if (LIB_ONLY) ON_SETTINGS = false;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
   if (MODE === 'reader') {
@@ -4228,10 +4228,12 @@
     return hn >= 250 && hn / Math.max(1, t.replace(/\s/g, '').length) > 0.3 ? body : null;
   }
   function openReader() { gset('launch', { h: location.hostname, t: Date.now() }); window.open(location.href.split('#')[0] + '#nvtr' + Date.now(), READER); }
+  function openLibrary() { gset('launch', { h: location.hostname, t: Date.now(), lib: 1 }); window.open(location.href.split('#')[0] + '#nvtrlib', READER); } // \ubc88\uc5ed \ubc84\ud2bc\uc744 \uafb9 \ub204\ub974\uba74: \uc774 \ud398\uc774\uc9c0\ub294 \ub450\uace0 \uc11c\uc7ac\ub9cc
   function addMenus(shown, show) {
     if (typeof GM_registerMenuCommand !== 'function') return;
     try {
       GM_registerMenuCommand('\uc774 \ud398\uc774\uc9c0 \ubc88\uc5ed\ud558\uae30', openReader);
+      GM_registerMenuCommand('\uc11c\uc7ac \uc5f4\uae30', openLibrary);
       var m = siteMode();
       if (m !== 'on') GM_registerMenuCommand('\uc774 \uc0ac\uc774\ud2b8\uc5d0\uc11c \ubc88\uc5ed \ubc84\ud2bc \ud56d\uc0c1 \ubcf4\uc774\uae30', function () { setSiteMode('on'); show(true); });
       if (m !== 'off') GM_registerMenuCommand('\uc774 \uc0ac\uc774\ud2b8\uc5d0\uc11c \ubc88\uc5ed \ubc84\ud2bc \uc228\uae30\uae30', function () { setSiteMode('off'); show(false); });
@@ -4274,23 +4276,33 @@
       'background:rgba(30,31,36,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.1);' +
       'box-shadow:0 6px 18px rgba(0,0,0,.22),0 1px 3px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06);transition:transform .15s;' +
       'font:600 14.5px/1 -apple-system,"Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;letter-spacing:-.01em;color:#f4f4f5}' +
-      'button:active{transform:scale(.94)}svg{width:18px;height:18px;fill:none;stroke:#a9c4ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}</style>' +
+      'button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}button:active{transform:scale(.94)}svg{width:18px;height:18px;fill:none;stroke:#a9c4ff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}</style>' +
       '<button aria-label="\ubc88\uc5ed"><svg viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>\ubc88\uc5ed</button>';
-    var b = r.querySelector('button'), down = null, drag = false;
+    var b = r.querySelector('button'), down = null, drag = false, lpT = 0, lpDone = false;
     function go() { openReader(); }
-    b.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: h.getBoundingClientRect().top }; drag = false; try { b.setPointerCapture(e.pointerId); } catch (x) { } e.stopPropagation(); }, true);
+    b.addEventListener('pointerdown', function (e) {
+      down = { x: e.clientX, y: e.clientY, t: h.getBoundingClientRect().top }; drag = false; lpDone = false;
+      try { b.setPointerCapture(e.pointerId); } catch (x) { } e.stopPropagation();
+      clearTimeout(lpT); lpT = setTimeout(function () { // \uafb9 \ub204\ub984(0.6\ucd08, \ub04c\uc9c0 \uc54a\uc74c): \uc11c\uc7ac
+        if (!down || drag) return;
+        lpDone = true; try { navigator.vibrate && navigator.vibrate(15); } catch (x) { }
+        openLibrary();
+      }, 600);
+    }, true);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
     b.addEventListener('pointermove', function (e) {
       if (!down) return;
-      if (!drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) drag = true;
+      if (!drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { drag = true; clearTimeout(lpT); }
       if (drag) { h.style.transition = 'none'; h.style.top = Math.max(10, Math.min(window.innerHeight - 54, down.t + e.clientY - down.y)) + 'px'; h.style.left = (e.clientX - h.offsetWidth / 2) + 'px'; h.style.right = 'auto'; }
     }, true);
     b.addEventListener('pointerup', function (e) {
       e.stopPropagation(); e.preventDefault();
+      clearTimeout(lpT);
       if (down && drag) { pos = { s: e.clientX < window.innerWidth / 2 ? 'l' : 'r', y: h.getBoundingClientRect().top / window.innerHeight }; gset('lpos', pos); place(); }
-      else if (down) go();
+      else if (down && !lpDone) go();
       down = null; drag = false;
     }, true);
-    b.addEventListener('pointercancel', function () { if (drag) place(); down = null; drag = false; }, true);
+    b.addEventListener('pointercancel', function () { clearTimeout(lpT); if (drag) place(); down = null; drag = false; }, true);
     b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); }, true);
     // \uc77d\ub290\ub77c \uc544\ub798\ub85c \uc2a4\ud06c\ub864\ud558\ub294 \ub3d9\uc548\uc740 \uc605\uac8c, \uba48\ucd94\uac70\ub098 \uc704\ub85c \uc62c\ub9ac\uba74 \ub2e4\uc2dc \ub610\ub837\ud558\uac8c
     var lastY = window.scrollY, idle = 0;
