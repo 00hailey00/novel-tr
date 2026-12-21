@@ -150,7 +150,8 @@
   });
   applyPrefs();
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if ((prefs.mode || 'a') === 'a') applyPrefs(); }); } catch (e) { }
-  show(first).then(function (it) { if (it && it.done) setTimeout(function () { restorePos(it); }, 50); else posReady = true; });
+  if (first) show(first).then(function (it) { if (it && it.done) setTimeout(function () { restorePos(it); }, 50); else posReady = true; });
+  else { posReady = true; document.title = '서재'; renderLib(); if (LIB_MSG) toast(LIB_MSG); } // 번역할 페이지 없이: 서재에서 번역해 둔 글 고르기
   setTimeout(function () { try { packOld(); } catch (e) { } }, 8000);
   libAll(); if (gget('libRestore', 0)) setTimeout(function () { restoreLib(false); }, 3000);
   if (!gget('hintUI', 0)) { gset('hintUI', 1); setTimeout(function () { toast('화면을 탭하면 메뉴가, 문단을 길게 누르면 다시 번역이 나와요'); }, 1200); }

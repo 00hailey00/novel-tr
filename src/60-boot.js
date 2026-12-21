@@ -1,10 +1,12 @@
 
+  var LIB_MSG = '';
   if (ON_SETTINGS) { renderSettings(); return; }
   if (MODE === 'button') { addLauncher(); return; }
 
   // ===================== 첫 화 =====================
-  var first;
-  if (VIA_HASH) { // 원본 페이지를 직접 연 경우: 본문을 스크립트로 늦게 그리는 사이트를 위해 잠시 기다림
+  var first = null;
+  if (LIB_ONLY) { } // 서재만: 이 페이지는 읽지 않음
+  else if (VIA_HASH) { // 원본 페이지를 직접 연 경우: 본문을 스크립트로 늦게 그리는 사이트를 위해 잠시 기다림
     var w0 = Date.now(), wH = -1, wT = Date.now();
     while (Date.now() - w0 < 8000) {
       var bh = 0; try { var bb = findBody(document); bh = bb ? hanLen(lines(bb).join('')) : 0; } catch (e) { }
@@ -13,7 +15,7 @@
       await new Promise(function (ok) { setTimeout(ok, 400); });
     }
   }
-  try {
+  if (!LIB_ONLY) try {
     first = chapterFull(document, location.href);
     if (!VIA_HASH && hanLen(first.lines.join('')) < 200) throw new Error('not novel');
     if (first.pageImg) { // 그림 '다음 페이지' 버튼에 페이지 스크립트가 진짜 주소를 넣을 때까지 잠깐 (아래에서 사이트 타이머를 다 멈추기 전에)
@@ -23,8 +25,8 @@
       }
     }
   } catch (e) {
-    if (VIA_HASH) { alert(e.message); return; }
-    addLauncher(); return; // 번역 탭에서 소설이 아닌 페이지로 이동한 경우: 평소처럼
+    if (VIA_HASH) { first = null; LIB_MSG = '이 페이지에서 소설 본문을 찾지 못해서 서재를 열었어요'; } // 본문이 없는 페이지: 번역해 둔 글은 볼 수 있게 서재로
+    else { addLauncher(); return; } // 번역 탭에서 소설이 아닌 페이지로 이동한 경우: 평소처럼
   }
 
   // ---- 사이트 정리: 광고 타이머·팝업·스타일 제거 ----

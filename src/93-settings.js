@@ -17,6 +17,7 @@
     app.innerHTML = '<style>' + css + '</style><main><h1>번역 설정</h1>' +
       '<p class="s">여기 넣은 내용은 Violentmonkey 확장 프로그램 안에만 저장돼요. 소설 사이트는 볼 수 없어요.</p>' +
       '<div class="state" id="state"></div>' +
+      '<button id="lib" class="sec">번역해 둔 글 보기</button>' +
       '<label for="sa">서비스 계정 JSON</label><textarea id="sa" autocomplete="off" spellcheck="false"></textarea>' +
       '<div class="h">콜로모에 넣던 JSON 텍스트를 그대로 붙여넣으세요. 이미 저장했다면 비워두면 돼요.</div>' +
       '<label for="m">모델 이름</label><input id="m" autocomplete="off">' +
@@ -60,6 +61,7 @@
       $('state').style.color = C.sa ? '#2e8b57' : '';
     }
     function msg(t, ok) { $('msg').textContent = t; $('msg').style.color = ok ? '#2e8b57' : '#d9534f'; }
+    $('lib').onclick = function () { window.open(SETTINGS_URL + '#nvtrlib', READER); }; // 번역할 페이지 없이 서재만 열기
     $('save').onclick = function () {
       var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', gs: gsl.filter(function (S) { return (S.n || '').trim() || (S.t || '').trim(); }).map(function (S) { return { n: (S.n || '').trim() || '이름 없음', on: S.on ? 1 : 0, t: glossRows(S.t).join('\n') }; }), rep: $('rep').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
       var raw = $('sa').value.trim();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.17
+// @version      2.4.18
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -54,6 +54,8 @@
   // \uc124\uc815 \ud398\uc774\uc9c0\ub294 \uc544\ub798\uc758 \uc0c1\uc218\ub4e4\uc774 \ub2e4 \uc900\ube44\ub41c \ub4a4(60-boot.js)\uc5d0 \uadf8\ub9bc. \uc5ec\uae30\uc11c \ubc14\ub85c \uadf8\ub9ac\uba74 HEDGE_MS \uac19\uc740 \uac12\uc774 \uc544\uc9c1 \ube44\uc5b4 \uc788\uc74c
   var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
+  var LIB_ONLY = location.hash === '#nvtrlib'; // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774 \uc11c\uc7ac\ub9cc (\uc124\uc815 \ud398\uc774\uc9c0\uc758 '\ubc88\uc5ed\ud574 \ub454 \uae00 \ubcf4\uae30')
+  if (LIB_ONLY) ON_SETTINGS = false;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
   if (MODE === 'reader') {
     window.name = READER;
@@ -1191,12 +1193,14 @@
     document.head.appendChild(l);
   }
 
+  var LIB_MSG = '';
   if (ON_SETTINGS) { renderSettings(); return; }
   if (MODE === 'button') { addLauncher(); return; }
 
   // ===================== \uccab \ud654 =====================
-  var first;
-  if (VIA_HASH) { // \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc9c1\uc811 \uc5f0 \uacbd\uc6b0: \ubcf8\ubb38\uc744 \uc2a4\ud06c\ub9bd\ud2b8\ub85c \ub2a6\uac8c \uadf8\ub9ac\ub294 \uc0ac\uc774\ud2b8\ub97c \uc704\ud574 \uc7a0\uc2dc \uae30\ub2e4\ub9bc
+  var first = null;
+  if (LIB_ONLY) { } // \uc11c\uc7ac\ub9cc: \uc774 \ud398\uc774\uc9c0\ub294 \uc77d\uc9c0 \uc54a\uc74c
+  else if (VIA_HASH) { // \uc6d0\ubcf8 \ud398\uc774\uc9c0\ub97c \uc9c1\uc811 \uc5f0 \uacbd\uc6b0: \ubcf8\ubb38\uc744 \uc2a4\ud06c\ub9bd\ud2b8\ub85c \ub2a6\uac8c \uadf8\ub9ac\ub294 \uc0ac\uc774\ud2b8\ub97c \uc704\ud574 \uc7a0\uc2dc \uae30\ub2e4\ub9bc
     var w0 = Date.now(), wH = -1, wT = Date.now();
     while (Date.now() - w0 < 8000) {
       var bh = 0; try { var bb = findBody(document); bh = bb ? hanLen(lines(bb).join('')) : 0; } catch (e) { }
@@ -1205,7 +1209,7 @@
       await new Promise(function (ok) { setTimeout(ok, 400); });
     }
   }
-  try {
+  if (!LIB_ONLY) try {
     first = chapterFull(document, location.href);
     if (!VIA_HASH && hanLen(first.lines.join('')) < 200) throw new Error('not novel');
     if (first.pageImg) { // \uadf8\ub9bc '\ub2e4\uc74c \ud398\uc774\uc9c0' \ubc84\ud2bc\uc5d0 \ud398\uc774\uc9c0 \uc2a4\ud06c\ub9bd\ud2b8\uac00 \uc9c4\uc9dc \uc8fc\uc18c\ub97c \ub123\uc744 \ub54c\uae4c\uc9c0 \uc7a0\uae50 (\uc544\ub798\uc5d0\uc11c \uc0ac\uc774\ud2b8 \ud0c0\uc774\uba38\ub97c \ub2e4 \uba48\ucd94\uae30 \uc804\uc5d0)
@@ -1215,8 +1219,8 @@
       }
     }
   } catch (e) {
-    if (VIA_HASH) { alert(e.message); return; }
-    addLauncher(); return; // \ubc88\uc5ed \ud0ed\uc5d0\uc11c \uc18c\uc124\uc774 \uc544\ub2cc \ud398\uc774\uc9c0\ub85c \uc774\ub3d9\ud55c \uacbd\uc6b0: \ud3c9\uc18c\ucc98\ub7fc
+    if (VIA_HASH) { first = null; LIB_MSG = '\uc774 \ud398\uc774\uc9c0\uc5d0\uc11c \uc18c\uc124 \ubcf8\ubb38\uc744 \ucc3e\uc9c0 \ubabb\ud574\uc11c \uc11c\uc7ac\ub97c \uc5f4\uc5c8\uc5b4\uc694'; } // \ubcf8\ubb38\uc774 \uc5c6\ub294 \ud398\uc774\uc9c0: \ubc88\uc5ed\ud574 \ub454 \uae00\uc740 \ubcfc \uc218 \uc788\uac8c \uc11c\uc7ac\ub85c
+    else { addLauncher(); return; } // \ubc88\uc5ed \ud0ed\uc5d0\uc11c \uc18c\uc124\uc774 \uc544\ub2cc \ud398\uc774\uc9c0\ub85c \uc774\ub3d9\ud55c \uacbd\uc6b0: \ud3c9\uc18c\ucc98\ub7fc
   }
 
   // ---- \uc0ac\uc774\ud2b8 \uc815\ub9ac: \uad11\uace0 \ud0c0\uc774\uba38\u00b7\ud31d\uc5c5\u00b7\uc2a4\ud0c0\uc77c \uc81c\uac70 ----
@@ -4119,7 +4123,8 @@
   });
   applyPrefs();
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if ((prefs.mode || 'a') === 'a') applyPrefs(); }); } catch (e) { }
-  show(first).then(function (it) { if (it && it.done) setTimeout(function () { restorePos(it); }, 50); else posReady = true; });
+  if (first) show(first).then(function (it) { if (it && it.done) setTimeout(function () { restorePos(it); }, 50); else posReady = true; });
+  else { posReady = true; document.title = '\uc11c\uc7ac'; renderLib(); if (LIB_MSG) toast(LIB_MSG); } // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774: \uc11c\uc7ac\uc5d0\uc11c \ubc88\uc5ed\ud574 \ub454 \uae00 \uace0\ub974\uae30
   setTimeout(function () { try { packOld(); } catch (e) { } }, 8000);
   libAll(); if (gget('libRestore', 0)) setTimeout(function () { restoreLib(false); }, 3000);
   if (!gget('hintUI', 0)) { gset('hintUI', 1); setTimeout(function () { toast('\ud654\uba74\uc744 \ud0ed\ud558\uba74 \uba54\ub274\uac00, \ubb38\ub2e8\uc744 \uae38\uac8c \ub204\ub974\uba74 \ub2e4\uc2dc \ubc88\uc5ed\uc774 \ub098\uc640\uc694'); }, 1200); }
@@ -4253,6 +4258,7 @@
     app.innerHTML = '<style>' + css + '</style><main><h1>\ubc88\uc5ed \uc124\uc815</h1>' +
       '<p class="s">\uc5ec\uae30 \ub123\uc740 \ub0b4\uc6a9\uc740 Violentmonkey \ud655\uc7a5 \ud504\ub85c\uadf8\ub7a8 \uc548\uc5d0\ub9cc \uc800\uc7a5\ub3fc\uc694. \uc18c\uc124 \uc0ac\uc774\ud2b8\ub294 \ubcfc \uc218 \uc5c6\uc5b4\uc694.</p>' +
       '<div class="state" id="state"></div>' +
+      '<button id="lib" class="sec">\ubc88\uc5ed\ud574 \ub454 \uae00 \ubcf4\uae30</button>' +
       '<label for="sa">\uc11c\ube44\uc2a4 \uacc4\uc815 JSON</label><textarea id="sa" autocomplete="off" spellcheck="false"></textarea>' +
       '<div class="h">\ucf5c\ub85c\ubaa8\uc5d0 \ub123\ub358 JSON \ud14d\uc2a4\ud2b8\ub97c \uadf8\ub300\ub85c \ubd99\uc5ec\ub123\uc73c\uc138\uc694. \uc774\ubbf8 \uc800\uc7a5\ud588\ub2e4\uba74 \ube44\uc6cc\ub450\uba74 \ub3fc\uc694.</div>' +
       '<label for="m">\ubaa8\ub378 \uc774\ub984</label><input id="m" autocomplete="off">' +
@@ -4296,6 +4302,7 @@
       $('state').style.color = C.sa ? '#2e8b57' : '';
     }
     function msg(t, ok) { $('msg').textContent = t; $('msg').style.color = ok ? '#2e8b57' : '#d9534f'; }
+    $('lib').onclick = function () { window.open(SETTINGS_URL + '#nvtrlib', READER); }; // \ubc88\uc5ed\ud560 \ud398\uc774\uc9c0 \uc5c6\uc774 \uc11c\uc7ac\ub9cc \uc5f4\uae30
     $('save').onclick = function () {
       var n = { sa: C.sa, m: $('m').value.trim() || 'gemini-3.8-flash', loc: $('loc').value.trim() || 'global', gs: gsl.filter(function (S) { return (S.n || '').trim() || (S.t || '').trim(); }).map(function (S) { return { n: (S.n || '').trim() || '\uc774\ub984 \uc5c6\uc74c', on: S.on ? 1 : 0, t: glossRows(S.t).join('\n') }; }), rep: $('rep').value.trim(), alt: $('alt').value.trim(), safe: C.safe, noThink: (C.m === ($('m').value.trim() || 'gemini-3.8-flash')) ? C.noThink : 0 };
       var raw = $('sa').value.trim();

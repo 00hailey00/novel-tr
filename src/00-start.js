@@ -33,6 +33,8 @@
   // 설정 페이지는 아래의 상수들이 다 준비된 뒤(60-boot.js)에 그림. 여기서 바로 그리면 HEDGE_MS 같은 값이 아직 비어 있음
   var ON_SETTINGS = location.href.indexOf(SETTINGS_URL) === 0;
   var VIA_HASH = location.hash.indexOf('#nvtr') === 0;
+  var LIB_ONLY = location.hash === '#nvtrlib'; // 번역할 페이지 없이 서재만 (설정 페이지의 '번역해 둔 글 보기')
+  if (LIB_ONLY) ON_SETTINGS = false;
   var MODE = (VIA_HASH || window.name === READER) ? 'reader' : 'button';
   if (MODE === 'reader') {
     window.name = READER;
