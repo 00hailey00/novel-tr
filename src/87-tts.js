@@ -51,6 +51,7 @@
     u.rate = prefs.ttsRate || 1;
     u.onstart = function () {
       if (gen !== tts.gen) return;
+      if (ttsSleepDue(n)) { tts.cur = n; ttsMark(n); ttsSleepFire(); return; } // 예약 꺼짐: 이 문단은 읽지 않고 멈춤 (다시 재생하면 여기부터)
       if (!tts.started) { tts.started = true; clearTimeout(tts.startT); if (tts.fixNote) { toast(tts.fixNote); tts.fixNote = ''; } }
       tts.cur = n; ttsMark(n);
       var k = tts.queued.indexOf(n);
@@ -59,6 +60,10 @@
     };
     u.onend = function () {
       if (gen !== tts.gen) return;
+      if (tts.sleep && tts.sleep.sec && tts.sleep.sec.contains(n)) { // '이 화 끝까지': 이 화의 마지막 문단이면 다음 화 첫 문단이 시작되기 전에 멈춤
+        var ns = ttsNodes(), nx = ns[ns.indexOf(n) + 1];
+        if (!nx || !tts.sleep.sec.contains(nx)) { if (nx) { tts.cur = nx; ttsMark(nx); } ttsSleepFire(); return; }
+      }
       if (tts.queued[tts.queued.length - 1] === n) { // 대기열 끝까지 읽음: 더 넣을 게 없으면 멈춤 (자동 넘김이면 다음 화를 기다림)
         if (!ttsFill()) { if (!(prefs.ttsAuto && ttsWaitNext())) ttsStop(true); }
       }
@@ -84,12 +89,13 @@
   // 자동 넘김을 미리: 마지막으로 불러온 화를 읽기 시작하면 바로 다음 화를 불러와 번역해 둠.
   // 번역이 끝나면(show의 완료) 대기열 뒤에 들어가서, 화면이 꺼진 동안에도 다음 화까지 이어 읽음
   function ttsAhead(n) {
-    if (!prefs.ttsAuto) return;
+    if (!prefs.ttsAuto || (tts.sleep && tts.sleep.sec)) return;
     var L = lastItem(); if (!L || L.isLast || !L.done || appending || !L.sec.contains(n)) return;
     appendNext();
   }
   // 자동 넘김: 마지막 화를 거의 다 읽었으면 다음 화를 불러오고, 번역이 나오는 대로 넣음
   function ttsWaitNext() {
+    if (tts.sleep && tts.sleep.sec) return true; // '이 화 끝까지'면 다음 화를 불러오지 않음
     var L = lastItem(); if (!L || L.isLast) return false;
     if (tts.queued.length && L.sec.contains(tts.queued[tts.queued.length - 1]) && L.done) appendNext();
     clearInterval(tts.timer);
@@ -144,8 +150,38 @@
     tts.gen++; tts.playing = false; clearInterval(tts.timer);
     try { SS && SS.cancel(); } catch (e) { }
     tts.cur = null; tts.queued = []; ttsMark(null); ttsWake(false);
-    if (!keepBar) { tts.on = false; app.classList.remove('tts'); }
+    if (!keepBar) { tts.on = false; app.classList.remove('tts'); ttsSleepSet(null); }
     ttsBarSync();
+  }
+
+  // 예약 꺼짐: 몇 분 뒤 또는 지금 화가 끝나면 멈춤 (듣다가 잠들어도 계속 읽지 않게).
+  // 화면이 꺼지면 타이머가 늦게 돌 수 있어서, 문단을 새로 읽기 시작할 때마다 시간을 다시 봄
+  function ttsSleepDue(n) {
+    var s = tts.sleep; if (!s) return false;
+    if (s.at) return Date.now() >= s.at;
+    return !!(s.sec && n && !s.sec.contains(n));
+  }
+  function ttsSleepFire() {
+    var was = tts.sleep; ttsSleepSet(null);
+    if (tts.playing) ttsPause();
+    toast(was && was.sec ? '이 화를 다 읽어서 멈췄어요' : '예약 꺼짐 시간이 되어 멈췄어요');
+  }
+  function ttsSleepLeft() {
+    var s = tts.sleep; if (!s) return '';
+    if (s.sec) return '이 화 끝';
+    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m + '분';
+  }
+  function ttsSleepSet(v) { // v: null(끔), 분(숫자), 'end'(이 화 끝까지)
+    clearInterval(tts.sleepT); tts.sleep = null;
+    if (v === 'end') {
+      var n = tts.cur || ttsFirstVisible(), it = n && chapters.filter(function (c) { return c.sec.contains(n); })[0];
+      if (it) tts.sleep = { sec: it.sec, v: 'end' };
+    } else if (v) tts.sleep = { at: Date.now() + v * 60000, v: v };
+    if (tts.sleep && tts.sleep.at) tts.sleepT = setInterval(function () {
+      if (!tts.sleep) return clearInterval(tts.sleepT);
+      if (Date.now() >= tts.sleep.at) { if (tts.playing) ttsSleepFire(); else ttsSleepSet(null); ttsBarSync(); return; }
+      var c = ttsBar.querySelector('.tsl'); if (c) c.textContent = ttsSleepLeft(); // 막대 전체를 다시 그리지 않음 (음성 목록을 열어 둔 채일 수 있음)
+    }, 15000);
   }
 
   // 읽는 동안 화면 켜 두기 (Screen Wake Lock)
@@ -167,10 +203,15 @@
       '<button class="tb pri" data-act="ttsPlay" aria-label="' + (tts.playing ? '일시정지' : '재생') + '">' + (tts.playing ? I.pause : I.play) + '</button>' +
       '<button class="tb" data-act="ttsStop" aria-label="정지">' + I.stop + '</button>' +
       '<span class="tsp"><button class="tb" data-act="ttsRate" data-v="-1" aria-label="느리게">−</button><b>' + rate + '×</b><button class="tb" data-act="ttsRate" data-v="1" aria-label="빠르게">+</button></span>' +
+      (tts.sleep ? '<b class="tsl" aria-label="예약 꺼짐까지">' + ttsSleepLeft() + '</b>' : '') +
       '<button class="tb' + (tts.more ? ' on' : '') + '" data-act="ttsMore" aria-label="듣기 설정">' + I.gear + '</button>' +
       '<button class="tb" data-act="ttsClose" aria-label="닫기">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>음성<select class="ttsv">' + (vs.length ? '' : '<option>음성 목록을 기다리는 중…</option>') +
         (ko.length ? '<optgroup label="한국어">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="다른 언어">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
+        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], ['end', '이 화 끝']].map(function (o) {
+          var on = o[0] === '' ? !tts.sleep : !!(tts.sleep && tts.sleep.v === o[0]);
+          return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
+        }).join('') + '</span></div>' +
         '<button class="tt" data-act="ttsOpt" data-k="ttsAuto"><span>다 읽으면 다음 화로</span><i class="gtg' + (prefs.ttsAuto ? ' on' : '') + '"></i></button>' +
         '<button class="tt" data-act="ttsOpt" data-k="ttsWake"><span>읽는 동안 화면 켜 두기</span><i class="gtg' + (prefs.ttsWake ? ' on' : '') + '"></i></button></div>' : '');
     var sel = ttsBar.querySelector('.ttsv');
