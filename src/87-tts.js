@@ -169,7 +169,7 @@
   function ttsSleepLeft() {
     var s = tts.sleep; if (!s) return '';
     if (s.sec) return '이 화 끝';
-    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m + '분';
+    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + m % 60 + '분' : '') : m + '분';
   }
   function ttsSleepSet(v) { // v: null(끔), 분(숫자), 'end'(이 화 끝까지)
     clearInterval(tts.sleepT); tts.sleep = null;
@@ -208,7 +208,7 @@
       '<button class="tb" data-act="ttsClose" aria-label="닫기">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>음성<select class="ttsv">' + (vs.length ? '' : '<option>음성 목록을 기다리는 중…</option>') +
         (ko.length ? '<optgroup label="한국어">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="다른 언어">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
-        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], ['end', '이 화 끝']].map(function (o) {
+        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], [180, '3시간'], ['end', '이 화 끝']].map(function (o) {
           var on = o[0] === '' ? !tts.sleep : !!(tts.sleep && tts.sleep.v === o[0]);
           return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
         }).join('') + '</span></div>' +

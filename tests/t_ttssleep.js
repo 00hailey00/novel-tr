@@ -35,7 +35,7 @@ async function start(ctx) {
   const { b, ctx } = await L.setup();
   await ctx.addInitScript(FAKE);
   let R = await start(ctx);
-  await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(300);
+  await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(300); await R.locator('[data-act=ttsSleep][data-v="180"]').tap(); await R.waitForTimeout(200); console.log('3시간 chip:', await R.locator('.tsl').textContent()); await R.screenshot({ path: '/tmp/sleep3.png' }); await R.locator('[data-act=ttsSleep][data-v="15"]').tap(); await R.waitForTimeout(200);
   console.log('15분: chip', await R.locator('.tsl').textContent(), '| on', await R.locator('[data-act=ttsSleep].on').textContent());
   const n0 = await R.evaluate(() => __tts.spoken.length);
   await R.evaluate(() => { const real = Date.now; const off = 16 * 60000; Date.now = () => real() + off; });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.20
+// @version      2.4.21
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1329,8 +1329,8 @@
     '.ttsbar label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}',
     '.ttsbar select{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:14px var(--ui);padding:0 8px}',
     '.ttsbar .tsl{flex:none;font-size:12px;font-weight:600;color:var(--ac);padding:0 4px;white-space:nowrap}',
-    '.ttsbar .tsr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:14px;color:var(--fg);padding:0 2px}',
-    '.ttsbar .seg{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}',
+    '.ttsbar .tsr{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px 2px;font-size:14px;color:var(--fg)}',
+    '.ttsbar .seg{display:flex;gap:4px}', '.ttsbar .seg button{flex:1 1 0;min-width:0;padding:0 2px!important}',
     '.ttsbar .seg button{min-height:34px;padding:0 9px;border-radius:9px;border:1px solid var(--bd);font:13px var(--ui);color:var(--fg);white-space:nowrap}',
     '.ttsbar .seg button.on{background:var(--ac);border-color:var(--ac);color:#fff}',
     '.ttsbar .tt{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:14px;color:var(--fg);padding:0 2px;text-align:left}',
@@ -3704,7 +3704,7 @@
   function ttsSleepLeft() {
     var s = tts.sleep; if (!s) return '';
     if (s.sec) return '\uc774 \ud654 \ub05d';
-    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m + '\ubd84';
+    var m = Math.max(0, Math.ceil((s.at - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + '\uc2dc\uac04' + (m % 60 ? ' ' + m % 60 + '\ubd84' : '') : m + '\ubd84';
   }
   function ttsSleepSet(v) { // v: null(\ub054), \ubd84(\uc22b\uc790), 'end'(\uc774 \ud654 \ub05d\uae4c\uc9c0)
     clearInterval(tts.sleepT); tts.sleep = null;
@@ -3743,7 +3743,7 @@
       '<button class="tb" data-act="ttsClose" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>\uc74c\uc131<select class="ttsv">' + (vs.length ? '' : '<option>\uc74c\uc131 \ubaa9\ub85d\uc744 \uae30\ub2e4\ub9ac\ub294 \uc911\u2026</option>') +
         (ko.length ? '<optgroup label="\ud55c\uad6d\uc5b4">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="\ub2e4\ub978 \uc5b8\uc5b4">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
-        '<div class="tsr"><span>\uc608\uc57d \uaebc\uc9d0</span><span class="seg">' + [['', '\ub054'], [15, '15\ubd84'], [30, '30\ubd84'], [60, '1\uc2dc\uac04'], ['end', '\uc774 \ud654 \ub05d']].map(function (o) {
+        '<div class="tsr"><span>\uc608\uc57d \uaebc\uc9d0</span><span class="seg">' + [['', '\ub054'], [15, '15\ubd84'], [30, '30\ubd84'], [60, '1\uc2dc\uac04'], [180, '3\uc2dc\uac04'], ['end', '\uc774 \ud654 \ub05d']].map(function (o) {
           var on = o[0] === '' ? !tts.sleep : !!(tts.sleep && tts.sleep.v === o[0]);
           return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
         }).join('') + '</span></div>' +
