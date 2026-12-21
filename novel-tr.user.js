@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.22
+// @version      2.4.23
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1145,7 +1145,7 @@
     ['hla', '\ud615\uad11\ud39c \uc9c4\ud558\uae30', 10, 20, 100, function (v) { return v + '%'; }]
   ];
   var PK = 'nvtrPrefs';
-  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2, ttsRate: 1, ttsVoice: '', ttsAuto: 1, ttsWake: 0, ttsSleepC: 90 };
+  var DEF = { theme: 'auto', mode: '', dayT: 'light', nightT: 'dark', pins: [], font: 'pretendard', fontCustom: '', just: 1, dlg: 0, hla: 50, cardD: 'paper', fs: 18, lh: 1.8, ps: 0.9, mw: 680, pad: 24, ind: 0, auto: 1, pre: 1, ts: 0, v: 2, ttsRate: 1, ttsVoice: '', ttsAuto: 1, ttsWake: 0, ttsSleepC: 240 };
   function fill(p) {
     p = p || {}; Object.keys(DEF).forEach(function (k) { if (p[k] == null) p[k] = DEF[k]; });
     if (!p.mode) { // \uc608\uc804 \uc124\uc815(\ud14c\ub9c8 \ud558\ub098)\uc744 \ub0ae/\ubc24 \ubc29\uc2dd\uc73c\ub85c \uc62e\uae40
@@ -3747,11 +3747,11 @@
       '<button class="tb" data-act="ttsClose" aria-label="\ub2eb\uae30">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>\uc74c\uc131<select class="ttsv">' + (vs.length ? '' : '<option>\uc74c\uc131 \ubaa9\ub85d\uc744 \uae30\ub2e4\ub9ac\ub294 \uc911\u2026</option>') +
         (ko.length ? '<optgroup label="\ud55c\uad6d\uc5b4">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="\ub2e4\ub978 \uc5b8\uc5b4">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
-        '<div class="tsr"><span>\uc608\uc57d \uaebc\uc9d0</span><span class="seg">' + [['', '\ub054'], [15, '15\ubd84'], [30, '30\ubd84'], [60, '1\uc2dc\uac04'], ['end', '\uc774 \ud654 \ub05d'], ['c', '\uc9c1\uc811']].map(function (o) {
+        '<div class="tsr"><span>\uc608\uc57d \uaebc\uc9d0</span><span class="seg">' + [['', '\ub054'], [60, '1\uc2dc\uac04'], [120, '2\uc2dc\uac04'], [180, '3\uc2dc\uac04'], ['end', '\uc774 \ud654 \ub05d'], ['c', '\uc9c1\uc811']].map(function (o) {
           var on = o[0] === 'c' ? !!(tts.sleepEdit || (tts.sleep && tts.sleep.v === 'c')) : o[0] === '' ? !tts.sleep && !tts.sleepEdit : !!(tts.sleep && tts.sleep.v === o[0]);
           return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
         }).join('') + '</span>' +
-        (tts.sleepEdit ? (function () { var cm = prefs.ttsSleepC || 90; // \uc9c1\uc811 \uc815\ud558\uae30: \uc2dc\uac04\uacfc \ubd84
+        (tts.sleepEdit ? (function () { var cm = prefs.ttsSleepC || 240; // \uc9c1\uc811 \uc815\ud558\uae30: \uc2dc\uac04\uacfc \ubd84
           return '<span class="tsc"><input class="tsh" type="number" inputmode="numeric" min="0" max="23" value="' + Math.floor(cm / 60) + '" aria-label="\uc2dc\uac04"><i>\uc2dc\uac04</i>' +
             '<input class="tsm" type="number" inputmode="numeric" min="0" max="59" value="' + cm % 60 + '" aria-label="\ubd84"><i>\ubd84 \ub4a4</i><button data-act="ttsSleepGo">\ucf1c\uae30</button></span>'; })() : '') +
         '</div>' +

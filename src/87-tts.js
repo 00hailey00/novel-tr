@@ -209,11 +209,11 @@
       '<button class="tb" data-act="ttsClose" aria-label="닫기">' + I.x + '</button></div>' +
       (tts.more ? '<div class="tr2"><label>음성<select class="ttsv">' + (vs.length ? '' : '<option>음성 목록을 기다리는 중…</option>') +
         (ko.length ? '<optgroup label="한국어">' + ko.map(opt).join('') + '</optgroup>' : '') + (other.length ? '<optgroup label="다른 언어">' + other.map(opt).join('') + '</optgroup>' : '') + '</select></label>' +
-        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [15, '15분'], [30, '30분'], [60, '1시간'], ['end', '이 화 끝'], ['c', '직접']].map(function (o) {
+        '<div class="tsr"><span>예약 꺼짐</span><span class="seg">' + [['', '끔'], [60, '1시간'], [120, '2시간'], [180, '3시간'], ['end', '이 화 끝'], ['c', '직접']].map(function (o) {
           var on = o[0] === 'c' ? !!(tts.sleepEdit || (tts.sleep && tts.sleep.v === 'c')) : o[0] === '' ? !tts.sleep && !tts.sleepEdit : !!(tts.sleep && tts.sleep.v === o[0]);
           return '<button data-act="ttsSleep" data-v="' + o[0] + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>';
         }).join('') + '</span>' +
-        (tts.sleepEdit ? (function () { var cm = prefs.ttsSleepC || 90; // 직접 정하기: 시간과 분
+        (tts.sleepEdit ? (function () { var cm = prefs.ttsSleepC || 240; // 직접 정하기: 시간과 분
           return '<span class="tsc"><input class="tsh" type="number" inputmode="numeric" min="0" max="23" value="' + Math.floor(cm / 60) + '" aria-label="시간"><i>시간</i>' +
             '<input class="tsm" type="number" inputmode="numeric" min="0" max="59" value="' + cm % 60 + '" aria-label="분"><i>분 뒤</i><button data-act="ttsSleepGo">켜기</button></span>'; })() : '') +
         '</div>' +
