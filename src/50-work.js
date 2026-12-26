@@ -26,11 +26,14 @@
     try {
       var url0 = pageUrl || (doc.URL && doc.URL !== 'about:blank' ? doc.URL : location.href), up = String(url0).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
       if (up.split('/').length > 4) {
-        var bc = [].filter.call(doc.querySelectorAll('.c-breadcrumb a, .breadcrumb a, nav a, a'), function (a) { var h = a.getAttribute('href'); try { return new URL(h, url0).href.replace(/[?#].*$/, '').replace(/\/?$/, '/') === up; } catch (e) { return false; } })
+        var sib = up.replace(/\/$/, '') + '.html'; // /books/64656/123.html의 작품 페이지가 /books/64656.html인 사이트(半夏小說 등)
+        var bc = [].filter.call(doc.querySelectorAll('.c-breadcrumb a, .breadcrumb a, nav a, a'), function (a) { var h = a.getAttribute('href'); try { var x = new URL(h, url0).href.replace(/[?#].*$/, ''); return x.replace(/\/?$/, '/') === up || x === sib; } catch (e) { return false; } })
           .map(function (a) { return a.textContent.replace(/\s+/g, ' ').trim(); }).filter(function (t) { return t.length > 2 && t.length < 160 && !TOCRX.test(t) && !/^(home|novel|novels|back)$/i.test(t); });
         if (bc.length) return bc.sort(function (a, b) { return b.length - a.length; })[0];
       }
     } catch (e) { }
+    var ct = String(chTitle || '').trim(), dt = String(doc.title || '');
+    if (ct.length > 1 && dt.indexOf(ct) > 1) { var pre = dt.slice(0, dt.indexOf(ct)).replace(/[\s_\-|–—,，:：]+$/, '').trim(); if (pre.length > 1 && pre.length < 60 && !SITENAME.test(pre) && !/第.{1,8}[章回节節]/.test(pre)) return pre; }
     var parts = (doc.title || '').split(/\s*[_\-|–—,，]\s*/).map(function (x) { return x.trim(); })
       .filter(function (x) { return x.length > 1 && x.length < (latLen(x) > x.length / 2 ? 160 : 40) && x !== chTitle && chTitle.indexOf(x) < 0 && !/第.+[章回节節]|小[說説说]|[書书]城|[書书][库庫]|網|网|在[線线]|閱讀|阅读|中文|oop|\b(chapter|ch\.?\s*\d|episode|novel ?updates|light ?novels?|read ?online)\b/i.test(x); });
     return parts[0] || '';
@@ -40,10 +43,12 @@
     for (var i = 0; i < cands.length; i++) if (L && cands[i].t === L) return cands[i].u;
     for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 20 && TOCRX.test(cands[i].t)) return cands[i].u;
     // 작품 소개·목록 페이지처럼 보이는 링크 (예: /book/123, /info/123, 返回)
-    for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 12 && /\/(book|books|info|novel|catalog|mulu|list|index)[\/_\-]?\d*/i.test(cands[i].u) && /返回|[書书]|目|목|book/i.test(cands[i].t + cands[i].u)) return cands[i].u;
-    // 화 주소 바로 위 폴더(예: /novel/작품/chapter-3/ → /novel/작품/)로 가는 링크 (빵부스러기 경로 등)
-    var up = String(url).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
-    if (up.split('/').length > 4) for (i = 0; i < cands.length; i++) if (cands[i].u.replace(/[?#].*$/, '').replace(/\/?$/, '/') === up) return cands[i].u;
+    var up = String(url).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, ''), sib = up.replace(/\/$/, '') + '.html';
+    function inDir(u) { var x = u.replace(/[?#].*$/, ''); return x.indexOf(up) === 0 && x.length > up.length && x.slice(up.length).indexOf('/') < 0; } // 같은 폴더의 다른 화 (다음 화 링크 등)
+    var CHT = /^\s*第.{1,8}[章回节節話话]|^\s*(chapter|ch\.?|episode|ep\.?)\s*\d/i;
+    for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 12 && !CHT.test(cands[i].t) && !inDir(cands[i].u) && /\/(book|books|info|novel|catalog|mulu|list|index)[\/_\-]?\d*/i.test(cands[i].u) && /返回|[書书]|目|목|book/i.test(cands[i].t + cands[i].u)) return cands[i].u;
+    // 화 주소 바로 위 폴더(예: /novel/작품/chapter-3/ → /novel/작품/)나 같은 이름의 페이지(/books/64656/123.html → /books/64656.html)로 가는 링크 (빵부스러기 경로 등)
+    if (up.split('/').length > 4) for (i = 0; i < cands.length; i++) { var cu = cands[i].u.replace(/[?#].*$/, ''); if (cu.replace(/\/?$/, '/') === up || cu === sib) return cands[i].u; }
     return null;
   }
   function chapterFull(doc, url) {

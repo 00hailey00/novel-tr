@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.4.24
+// @version      2.4.25
 // @description  중국어와 영어 웹소설을 Vertex Gemini로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -1020,11 +1020,14 @@
     try {
       var url0 = pageUrl || (doc.URL && doc.URL !== 'about:blank' ? doc.URL : location.href), up = String(url0).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
       if (up.split('/').length > 4) {
-        var bc = [].filter.call(doc.querySelectorAll('.c-breadcrumb a, .breadcrumb a, nav a, a'), function (a) { var h = a.getAttribute('href'); try { return new URL(h, url0).href.replace(/[?#].*$/, '').replace(/\/?$/, '/') === up; } catch (e) { return false; } })
+        var sib = up.replace(/\/$/, '') + '.html'; // /books/64656/123.html\uc758 \uc791\ud488 \ud398\uc774\uc9c0\uac00 /books/64656.html\uc778 \uc0ac\uc774\ud2b8(\u534a\u590f\u5c0f\u8aaa \ub4f1)
+        var bc = [].filter.call(doc.querySelectorAll('.c-breadcrumb a, .breadcrumb a, nav a, a'), function (a) { var h = a.getAttribute('href'); try { var x = new URL(h, url0).href.replace(/[?#].*$/, ''); return x.replace(/\/?$/, '/') === up || x === sib; } catch (e) { return false; } })
           .map(function (a) { return a.textContent.replace(/\s+/g, ' ').trim(); }).filter(function (t) { return t.length > 2 && t.length < 160 && !TOCRX.test(t) && !/^(home|novel|novels|back)$/i.test(t); });
         if (bc.length) return bc.sort(function (a, b) { return b.length - a.length; })[0];
       }
     } catch (e) { }
+    var ct = String(chTitle || '').trim(), dt = String(doc.title || '');
+    if (ct.length > 1 && dt.indexOf(ct) > 1) { var pre = dt.slice(0, dt.indexOf(ct)).replace(/[\s_\-|\u2013\u2014,\uff0c:\uff1a]+$/, '').trim(); if (pre.length > 1 && pre.length < 60 && !SITENAME.test(pre) && !/\u7b2c.{1,8}[\u7ae0\u56de\u8282\u7bc0]/.test(pre)) return pre; }
     var parts = (doc.title || '').split(/\s*[_\-|\u2013\u2014,\uff0c]\s*/).map(function (x) { return x.trim(); })
       .filter(function (x) { return x.length > 1 && x.length < (latLen(x) > x.length / 2 ? 160 : 40) && x !== chTitle && chTitle.indexOf(x) < 0 && !/\u7b2c.+[\u7ae0\u56de\u8282\u7bc0]|\u5c0f[\u8aaa\u8aac\u8bf4]|[\u66f8\u4e66]\u57ce|[\u66f8\u4e66][\u5e93\u5eab]|\u7db2|\u7f51|\u5728[\u7dda\u7ebf]|\u95b1\u8b80|\u9605\u8bfb|\u4e2d\u6587|oop|\b(chapter|ch\.?\s*\d|episode|novel ?updates|light ?novels?|read ?online)\b/i.test(x); });
     return parts[0] || '';
@@ -1034,10 +1037,12 @@
     for (var i = 0; i < cands.length; i++) if (L && cands[i].t === L) return cands[i].u;
     for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 20 && TOCRX.test(cands[i].t)) return cands[i].u;
     // \uc791\ud488 \uc18c\uac1c\u00b7\ubaa9\ub85d \ud398\uc774\uc9c0\ucc98\ub7fc \ubcf4\uc774\ub294 \ub9c1\ud06c (\uc608: /book/123, /info/123, \u8fd4\u56de)
-    for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 12 && /\/(book|books|info|novel|catalog|mulu|list|index)[\/_\-]?\d*/i.test(cands[i].u) && /\u8fd4\u56de|[\u66f8\u4e66]|\u76ee|\ubaa9|book/i.test(cands[i].t + cands[i].u)) return cands[i].u;
-    // \ud654 \uc8fc\uc18c \ubc14\ub85c \uc704 \ud3f4\ub354(\uc608: /novel/\uc791\ud488/chapter-3/ \u2192 /novel/\uc791\ud488/)\ub85c \uac00\ub294 \ub9c1\ud06c (\ube75\ubd80\uc2a4\ub7ec\uae30 \uacbd\ub85c \ub4f1)
-    var up = String(url).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, '');
-    if (up.split('/').length > 4) for (i = 0; i < cands.length; i++) if (cands[i].u.replace(/[?#].*$/, '').replace(/\/?$/, '/') === up) return cands[i].u;
+    var up = String(url).replace(/[?#].*$/, '').replace(/\/$/, '').replace(/[^\/]*$/, ''), sib = up.replace(/\/$/, '') + '.html';
+    function inDir(u) { var x = u.replace(/[?#].*$/, ''); return x.indexOf(up) === 0 && x.length > up.length && x.slice(up.length).indexOf('/') < 0; } // \uac19\uc740 \ud3f4\ub354\uc758 \ub2e4\ub978 \ud654 (\ub2e4\uc74c \ud654 \ub9c1\ud06c \ub4f1)
+    var CHT = /^\s*\u7b2c.{1,8}[\u7ae0\u56de\u8282\u7bc0\u8a71\u8bdd]|^\s*(chapter|ch\.?|episode|ep\.?)\s*\d/i;
+    for (i = 0; i < cands.length; i++) if (cands[i].t.length <= 12 && !CHT.test(cands[i].t) && !inDir(cands[i].u) && /\/(book|books|info|novel|catalog|mulu|list|index)[\/_\-]?\d*/i.test(cands[i].u) && /\u8fd4\u56de|[\u66f8\u4e66]|\u76ee|\ubaa9|book/i.test(cands[i].t + cands[i].u)) return cands[i].u;
+    // \ud654 \uc8fc\uc18c \ubc14\ub85c \uc704 \ud3f4\ub354(\uc608: /novel/\uc791\ud488/chapter-3/ \u2192 /novel/\uc791\ud488/)\ub098 \uac19\uc740 \uc774\ub984\uc758 \ud398\uc774\uc9c0(/books/64656/123.html \u2192 /books/64656.html)\ub85c \uac00\ub294 \ub9c1\ud06c (\ube75\ubd80\uc2a4\ub7ec\uae30 \uacbd\ub85c \ub4f1)
+    if (up.split('/').length > 4) for (i = 0; i < cands.length; i++) { var cu = cands[i].u.replace(/[?#].*$/, ''); if (cu.replace(/\/?$/, '/') === up || cu === sib) return cands[i].u; }
     return null;
   }
   function chapterFull(doc, url) {
@@ -2821,6 +2826,7 @@
     var t0 = String(raw || '').replace(/\s+/g, ' ').trim(), t = t0;
     for (var i = 0; i < 3; i++) t = t.replace(TOCTAG, ' ').replace(/\s+/g, ' ').trim();
     t = t.replace(/(\u514d\u8d39|\u514d\u8cbb|\u6536\u8d39|\u6536\u8cbb|\u4ed8\u8d39|\u4ed8\u8cbb|VIP)$/, '').trim();
+    t = t.replace(/^(\u7ae0[\u7bc0\u8282]\u5217\u8868|\u76ee[\u9304\u5f55])[\s:\uff1a\ufe30]+(?=\u7b2c)/, ''); // '\u7ae0\u7bc0\u5217\u8868 \u7b2c179\u7ae0 \u2026'
     t = t.replace(/^\d{1,4}[.\u3001]?\s+(?=\u7b2c\s*[\d\u96f6\u3007\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e24]+\s*[\u7ae0\u56de\u8282\u7bc0\u8bdd\u8a71])/, ''); // \uc21c\ubc88 + \u7b2cN\u7ae0
     return t || t0;
   }
@@ -2838,7 +2844,13 @@
       as.forEach(function (a) {
         var u; try { u = new URL(a.getAttribute('href'), tocUrl).href.replace(/#.*$/, ''); } catch (e) { return; }
         var t = tocText(a.textContent);
-        if (!t || seen[u] || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return; seen[u] = 1; out.push({ u: u, t: t });
+        if (!t || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return;
+        if (seen[u]) { // \uac19\uc740 \ud654\uac00 \ub610 \ub098\uc634: \uc55e\uc758 \uac83\uc774 \ubaa9\ub85d\uacfc \ub3d9\ub5a8\uc5b4\uc9c4 \ud558\ub098\uc9dc\ub9ac(\uc791\ud488 \uc18c\uac1c\uc758 '\ucd5c\uc2e0 \ud654' \ub9c1\ud06c \ub4f1)\uba74 \ub4a4\uc758 \ubaa9\ub85d \ucabd \uc790\ub9ac\ub85c \uc62e\uae40
+          var j = out.map(function (o) { return o.u; }).indexOf(u), o = out[j], nx = out[j + 1], n0 = chNum(o.t), n1 = nx ? chNum(nx.t) : null;
+          if (j >= 0 && nx && n0 != null && n1 != null && Math.abs(n1 - n0) > 2) { out.splice(j, 1); out.push({ u: u, t: t }); }
+          return;
+        }
+        seen[u] = 1; out.push({ u: u, t: t });
       });
     }
     var CHU = /\.(s?html?|php)$|\/\d+([-_.]\d{1,2})?\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
@@ -3136,7 +3148,14 @@
     }
     // \ud654 \ubc88\ud638\uac00 \ud06c\uac8c \uac74\ub108\ub6f0\ub294 \uacf3: \uc0ac\uc774\ud2b8 \ubaa9\ucc28\uac00 \uc77c\ubd80\ub9cc \ubcf4\uc5ec \uc8fc\ub294 \uacbd\uc6b0 \uc54c\ub824 \uc90c
     var gap = null, prevN = null;
-    list.forEach(function (c) { var n = chNum(c.t); if (n != null && n >= 1) { if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n; } });
+    // \uc55e\ub4a4 \ud654\uc640 \ubc88\ud638\uac00 \ub3d9\ub5a8\uc5b4\uc9c4 \ud558\ub098\uc9dc\ub9ac(\uc0ac\uc774\ud2b8\uac00 \uc798\ubabb \ubd99\uc778 '\u7b2c\u4e00\u56de \u2026' \uac19\uc740 \uc904, \ub9e8 \uc704\uc758 \ucd5c\uc2e0 \ud654 \ub9c1\ud06c)\ub294 \ube7c\uace0 \ubd04
+    var gn = list.map(function (c) { var n = chNum(c.t); return n != null && n >= 1 ? n : null; });
+    gn.forEach(function (n, i) {
+      if (n == null) return;
+      var a = null, b = null, j; for (j = i - 1; j >= 0 && a == null; j--) a = gn[j]; for (j = i + 1; j < gn.length && b == null; j++) b = gn[j];
+      if ((a != null && Math.abs(n - a) > 5) && (b != null && Math.abs(n - b) > 5)) return;
+      if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n;
+    });
     if (noSite || grp) gap = null;
     var read = (libAll()[it.ch.id] || {}).read || {}, cur = it.ch.url.replace(/#.*$/, ''), readN = 0, trN = 0;
     var noSub = [];

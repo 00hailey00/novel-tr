@@ -59,6 +59,7 @@
     var t0 = String(raw || '').replace(/\s+/g, ' ').trim(), t = t0;
     for (var i = 0; i < 3; i++) t = t.replace(TOCTAG, ' ').replace(/\s+/g, ' ').trim();
     t = t.replace(/(免费|免費|收费|收費|付费|付費|VIP)$/, '').trim();
+    t = t.replace(/^(章[節节]列表|目[錄录])[\s:：︰]+(?=第)/, ''); // '章節列表 第179章 …'
     t = t.replace(/^\d{1,4}[.、]?\s+(?=第\s*[\d零〇一二三四五六七八九十百千两]+\s*[章回节節话話])/, ''); // 순번 + 第N章
     return t || t0;
   }
@@ -76,7 +77,13 @@
       as.forEach(function (a) {
         var u; try { u = new URL(a.getAttribute('href'), tocUrl).href.replace(/#.*$/, ''); } catch (e) { return; }
         var t = tocText(a.textContent);
-        if (!t || seen[u] || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return; seen[u] = 1; out.push({ u: u, t: t });
+        if (!t || u === tocUrl || isPageLink(u, t, tocUrl) || !test(u, t)) return;
+        if (seen[u]) { // 같은 화가 또 나옴: 앞의 것이 목록과 동떨어진 하나짜리(작품 소개의 '최신 화' 링크 등)면 뒤의 목록 쪽 자리로 옮김
+          var j = out.map(function (o) { return o.u; }).indexOf(u), o = out[j], nx = out[j + 1], n0 = chNum(o.t), n1 = nx ? chNum(nx.t) : null;
+          if (j >= 0 && nx && n0 != null && n1 != null && Math.abs(n1 - n0) > 2) { out.splice(j, 1); out.push({ u: u, t: t }); }
+          return;
+        }
+        seen[u] = 1; out.push({ u: u, t: t });
       });
     }
     var CHU = /\.(s?html?|php)$|\/\d+([-_.]\d{1,2})?\/?$|\/(chapter|chap|ch|episode|ep)[-_]?\d+[^\/]*\/?$/i;
@@ -374,7 +381,14 @@
     }
     // 화 번호가 크게 건너뛰는 곳: 사이트 목차가 일부만 보여 주는 경우 알려 줌
     var gap = null, prevN = null;
-    list.forEach(function (c) { var n = chNum(c.t); if (n != null && n >= 1) { if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n; } });
+    // 앞뒤 화와 번호가 동떨어진 하나짜리(사이트가 잘못 붙인 '第一回 …' 같은 줄, 맨 위의 최신 화 링크)는 빼고 봄
+    var gn = list.map(function (c) { var n = chNum(c.t); return n != null && n >= 1 ? n : null; });
+    gn.forEach(function (n, i) {
+      if (n == null) return;
+      var a = null, b = null, j; for (j = i - 1; j >= 0 && a == null; j--) a = gn[j]; for (j = i + 1; j < gn.length && b == null; j++) b = gn[j];
+      if ((a != null && Math.abs(n - a) > 5) && (b != null && Math.abs(n - b) > 5)) return;
+      if (prevN != null && n - prevN > 5 && !gap) gap = [prevN + 1, n - 1]; prevN = n;
+    });
     if (noSite || grp) gap = null;
     var read = (libAll()[it.ch.id] || {}).read || {}, cur = it.ch.url.replace(/#.*$/, ''), readN = 0, trN = 0;
     var noSub = [];
