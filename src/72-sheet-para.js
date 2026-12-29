@@ -84,7 +84,8 @@
     if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
       lines = it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); });
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
-    } else {
+    }
+    if (!lines || !lines.length) {
       lines = await srcLinesOf(it);
       sib = [].slice.call(it.sec.querySelectorAll('p.tr'));
     }
@@ -214,13 +215,13 @@
     try {
       var out = '', how = '';
       try {
-        out = scrubAll((await callApi(prompt, 0.7, sys)).split(/\n+/)).join(' ');
+        out = scrubAll((await callApi(prompt, 0.7, sys, null, null, null, { n: 2 })).split(/\n+/)).join(' ');
         if (!out) throw new Error('번역 결과 없음 (거절 문구만 나옴)');
       } catch (e1) { // 막히면(SAFETY 등) 이 문단의 원문만 골라 문장·구절로 쪼개 번역
-        if (!BLOCKED.test(e1.message || '')) throw e1;
+        if (!blockedErr(e1)) throw e1;
         var one = srcLineFor(it, p); if (!one) throw new Error('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요');
         out = (await translateLines([one], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' ').trim(); how = ' (막혀서 잘게 나눠 번역했어요)';
-        if (!out) throw new Error('이 문단은 구글이 끝까지 번역을 막았어요');
+        if (!out) throw new Error('이 문단은 모델이 끝까지 번역을 막았어요');
       }
       (p._hist = p._hist || []).push(p.textContent);
       setPara(it, p, out); toast('다시 번역했어요' + how);
@@ -233,7 +234,8 @@
     if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
       lines = it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); });
       sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
-    } else { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
+    }
+    if (!lines || !lines.length) { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
     if (!lines.length) return null;
     return pickSrc(lines, sib, p);
   }
@@ -256,7 +258,7 @@
       '설명 없이 JSON 한 줄만 출력한다: {"names":[{"zh":"吳秋英","ko":"오추영","wrong":["우추잉"]}]}' + (known ? '\n\n이미 정해 둔 표기(그대로 따른다):\n' + known : '');
     var prompt = '[원문]\n' + srcL.join('\n').slice(0, 14000) + '\n\n[번역]\n' + it.v.lines.join('\n').slice(0, 16000);
     try {
-      var raw = await callApi(prompt, 0.1, sys), j;
+      var raw = await callApi(prompt, 0.1, sys, null, null, null, { n: 2 }), j;
       try { j = JSON.parse(raw.replace(/^[\s\S]*?(\{[\s\S]*\})[\s\S]*$/, '$1')); } catch (e) { throw new Error('답을 읽지 못했어요'); }
       var map = {}, learn = {}, pairs = [];
       (j.names || []).forEach(function (x) {

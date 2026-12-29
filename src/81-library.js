@@ -53,9 +53,9 @@
     w.last = { url: ch.url, title: it.title }; w.read = w.read || {}; w.read[ckey(ch.url)] = 1;
     L[ch.id] = w; gset('lib', L);
     topB.textContent = bookName(w); topS.textContent = it.title;
-    if (!w.bookKo && w.book && !libTitleBusy[ch.id] && cfg()) { // 작품 제목을 한 번만 번역해 둠
+    if (!w.bookKo && w.book && !libTitleBusy[ch.id] && orReady(cfg())) { // 작품 제목을 한 번만 번역해 둠 (짧은 지시문으로)
       libTitleBusy[ch.id] = 1;
-      callApi('[제목] ' + w.book).then(function (o) {
+      callApi(w.book, 0.2, titleSys(cfg(), ch.id, w.book), null, null, null, { n: 2 }).then(function (o) {
         var t = splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0];
         var L2 = libAll(); if (L2[ch.id]) { L2[ch.id].bookKo = t.trim(); gset('lib', L2); topB.textContent = t.trim(); }
       }).catch(function () { });
@@ -92,8 +92,8 @@
     // 작품 이름을 한국어로 (아직 없는 것만)
     var LL = libAll();
     for (var k in LL) {
-      var w = LL[k]; if (k === '__v2' || !w || w.bookKo || !w.book || !cfg()) continue;
-      try { var o = await callApi('[제목] ' + w.book); var L2 = libAll(); if (L2[k]) { L2[k].bookKo = (splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0]).trim(); gset('lib', L2); } } catch (e) { }
+      var w = LL[k]; if (k === '__v2' || !w || w.bookKo || !w.book || !orReady(cfg())) continue;
+      try { var o = await callApi(w.book, 0.2, titleSys(cfg(), k, w.book), null, null, null, { n: 2 }); var L2 = libAll(); if (L2[k]) { L2[k].bookKo = (splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0]).trim(); gset('lib', L2); } } catch (e) { }
     }
     gdel('libRestore'); restoring = false;
     if (pageMode === 'lib' && app.classList.contains('page')) renderLibBody();

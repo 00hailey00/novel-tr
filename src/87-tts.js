@@ -6,7 +6,7 @@
   // (안드로이드 TTS는 pause()/resume()이 안 먹는 경우가 많아서).
   var SS = window.speechSynthesis || null;
   var tts = { on: false, playing: false, gen: 0, queued: [], cur: null, wake: null, voices: [], more: false, timer: 0 };
-  function ttsLog(msg, e) { console.error('[novel-tr] 듣기: ' + msg, e || ''); }
+  function ttsLog(msg, e) { console.error('[novel-tr] 듣기: ' + msg, e ? (e.error || e.name || e.message || '') : ''); } // 읽던 문장(번역문)이 같이 찍히지 않게 오류 이름만
   function ttsVoices() {
     if (!SS) return [];
     try { tts.voices = SS.getVoices() || []; } catch (e) { tts.voices = []; }

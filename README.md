@@ -1,11 +1,14 @@
 # novel-tr
 
-중국어와 영어 웹소설을 Vertex AI(Gemini)로 번역해 읽기 화면으로 보여 주는 유저스크립트예요. Firefox와 Violentmonkey에서 써요.
+중국어와 영어 웹소설을 OpenRouter로 번역해 읽기 화면으로 보여 주는 유저스크립트예요. Firefox와 Violentmonkey에서 써요.
 
 - 설치: [novel-tr.user.js](https://raw.githubusercontent.com/00hailey00/novel-tr/main/novel-tr.user.js)
 - 설정: [settings.html](https://00hailey00.github.io/novel-tr/settings.html)
-  - 서비스 계정 키는 이 페이지에서만 넣어요.
-  - 키는 Violentmonkey 저장소에만 남고, 소설 사이트나 GitHub로 가지 않아요.
+  - OpenRouter API 키, 요청 주소, 모델은 이 페이지에서만 넣어요. 모델은 직접 적거나 저장해 둔 목록에서 골라요.
+  - 키는 Violentmonkey 저장소에만 남고, 소설 사이트나 GitHub로 가지 않아요. 설정 화면에도 다시 보여 주지 않아요.
+  - 모든 번역 요청에 provider zdr true, data_collection deny를 넣어요. 맞는 업체가 없으면 조건을 풀지 않고 멈춰요. Batch API는 쓰지 않아요.
+  - 추론은 끄고(effort none), 끌 수 없는 모델이면 minimal, low 순으로 가장 낮게 써요.
+  - 오류 메시지와 콘솔에는 상태 코드와 짧은 사유만 남기고 원문과 번역문은 남기지 않아요.
 
 ## 폴더
 
@@ -27,7 +30,7 @@
 |---|---|
 | 00-start | 저장소(GM), 요청, 실행 모드 정하기 |
 | 10-page | 원본 페이지에서 본문, 제목, 이전 화와 다음 화 링크 찾기 |
-| 20-auth, 22-vertex | 서비스 계정 로그인, Vertex 요청(지역 분산, 재시도) |
+| 20-auth, 22-openrouter | 설정 읽기, OpenRouter 요청(데이터 정책, 추론 끔, 짧은 재시도) |
 | 21-prompt | 용어집 세트, 인물 이름표, 번역 지시문 |
 | 30~32 | 번역 저장소(압축 저장, 목록) |
 | 40-translate | 나눠 번역하기, 막힘이나 거절 처리, 경고문 걷어내기 |
@@ -50,4 +53,4 @@ tests/run.sh                   # 시험 전부 (tests/out/run에 결과)
 tests/run.sh out/a t_an t_md    # 이름에 든 것만
 ```
 
-시험에는 node, playwright(chromium), python3가 필요해요. 번역 요청과 구글 로그인은 가짜 응답으로 막혀 있어서 키 없이 돌아가요.
+시험에는 node, playwright(chromium), python3가 필요해요. 번역 요청은 가짜 응답으로 막혀 있어서 키 없이 돌아가요.

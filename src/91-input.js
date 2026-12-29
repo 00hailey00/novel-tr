@@ -143,7 +143,7 @@
     if (syncPrefs()) { applyPrefs(); if (!prefs.pre) stopPre(); else kickPre(); }
     if (cfWait) { cfWait = false; tocFail = {}; if (pageMode === 'toc') renderToc(); } // 사이트에서 사람인지 확인을 통과하고 돌아옴
     chapters.forEach(function (it) {
-      if (it.failed && /설정|토큰/.test(it.sec.textContent) && cfg()) { delete pending[it.ch.url]; show(it.ch, it); }
+      if (it.failed && /설정|API 40[13]/.test(it.sec.textContent) && orReady(cfg())) { delete pending[it.ch.url]; show(it.ch, it); }
       // 화면이 꺼졌다 켜진 경우: 2분 넘게 진행이 없던 번역은 바로 이어서 다시 시도
       else if (!it.done && !it.failed && it.P && Date.now() - Math.max(it.P.lastProg || 0, it.P.t0 || 0) > 120000) restartTranslate(it);
     });

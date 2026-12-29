@@ -80,6 +80,13 @@
       if (!hanK && !latK) return; if (force || !w.names[k]) { if (w.names[k] !== v) n++; w.names[k] = v; } });
     if (n) gset('lib', L); return n;
   }
+  // 제목, 작품 이름처럼 짧은 것만 번역할 때: 짧은 지시문 + 그 글에 나오는 용어와 이름만
+  function titleSys(C, wid, src) {
+    var en = langOf(String(src || '')) === 'en', gt = glossText(C || {}, String(src || '')), nt = wid ? namesText(wid, String(src || '')) : '';
+    return (en ? '영어 웹소설의 제목을 자연스러운 한국어로 옮긴다. 사람 이름은 외래어 표기법대로 한글로 쓴다.' : '중국어 웹소설의 제목을 자연스러운 한국어로 옮긴다. 사람 이름은 한국 한자음으로 읽는다.') +
+      ' 입력 한 줄마다 번역한 제목 한 줄만 출력한다. 설명, 원문, 번호를 붙이지 않는다.' +
+      (gt ? '\n\n용어집:\n' + gt : '') + (nt ? '\n\n인물 이름:\n' + nt : '');
+  }
   // 번역 지시문: 원문 언어별 규칙 + 용어집(켠 세트 중 이 원문에 나오는 말) + 이 작품의 인물 이름표(이 원문에 나오는 이름)
   function sysPrompt(C, wid, src) {
     var gt = glossText(C, src), nt = wid ? namesText(wid, src) : '';

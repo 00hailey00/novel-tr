@@ -1,6 +1,8 @@
   // ===================== 번역 =====================
   // 막히거나(안전 필터) 잘리면(길이 초과) 반으로 나눠 다시 시도, 끝까지 막히는 한 줄은 원문으로 표시
   var BLOCKED = /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|OTHER|MAX_TOKENS|번역 결과 없음/i;
+  var HARDSTOP = /^(LIMIT|POLICY):|설정이 필요|API 40[1-4]/; // 나눠서 다시 해도 소용없는 오류: 바로 멈춤
+  function blockedErr(e) { var m = (e && e.message) || ''; return !HARDSTOP.test(m) && BLOCKED.test(m); }
   // 모델이 번역 대신 거절 문장을 돌려준 경우 (소설 속 대사 '죄송합니다'와 헷갈리지 않게 표현을 좁게)
   var REFUSE = /(번역|요청)[^.\n]{0,30}(수\s*없|어렵|불가|드릴\s*수\s*없)|정책|가이드라인|안전\s*기준|I\s*can(?:not|'t)\s*(help|assist|translate|provide|comply)|I'?m\s*(sorry|unable)|as an ai/i;
   // 번역문에 섞인 거절·경고 문장과 남은 중국어 원문 조각을 걷어냄 (대사 속 '죄송합니다' 같은 건 건드리지 않게 번역·정책 관련 말이 있을 때만)
@@ -52,8 +54,8 @@
     });
   }
   async function callLines(ls, temp, say, model, onDelta, gl) {
-    var wid = gl && gl.wid;
-    function run(t, sys) { return callApi(ls.join('\n'), t, sys || sysPrompt(cfg() || {}, wid, ls.join('\n')), say, model, onDelta).then(function (o) { return takeNames(o.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean), gl); }); }
+    var wid = gl && gl.wid; if (gl && !gl.bud) gl.bud = { n: 12 }; // 문단 하나 다시 번역 같은 작은 일에도 상한
+    function run(t, sys) { return callApi(ls.join('\n'), t, sys || sysPrompt(cfg() || {}, wid, ls.join('\n')), say, model, onDelta, gl && gl.bud).then(function (o) { return takeNames(o.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean), gl); }); }
     var out = await run(temp, null);
     if (looksRefusal(out, ls)) throw new Error('번역 결과 없음 (REFUSAL)');
     if (badOutput(out, ls)) {
@@ -63,7 +65,7 @@
         var o2 = await run(0.2, sysPrompt(C, wid, ls.join('\n')) + '\n\n중요: 지난 응답에 설명이나 원문이 섞였다. 이번에는 한국어 번역문만, 입력과 같은 순서로, 한 문단에 한 줄씩만 출력하라.');
         if (!badOutput(o2, ls)) return o2;
         out = o2;
-      } catch (e) { }
+      } catch (e) { if (HARDSTOP.test(e.message || '')) throw e; }
       out = cleanOutput(out);
       if (!out.length) throw new Error('번역 결과 없음 (설명만 나옴)');
     }
@@ -76,14 +78,14 @@
       return await callLines(ls, temp, say, null, onDelta, gl);
     } catch (e) {
       if (onDelta) onDelta(null); // 보여 주던 중간 결과는 지움
-      if (!BLOCKED.test(e.message) || depth > 4) throw e;
+      if (!blockedErr(e) || depth > 3) throw e;
       var alt = (cfg() || {}).alt;
       if (ls.length === 1) { // 끝까지 막히는 한 문단: 문장 → 구절 단위로 더 잘게 나눠 따로 번역해서 다시 이어 붙임
         say && say('막힌 문단을 문장 단위로 나눠 번역하는 중');
         return [await fragTr(ls[0], 0, temp, say, gl)];
       }
       if (depth === 0 && alt) { // 덩어리째로 대체 모델 먼저
-        try { say && say('막힌 부분을 다른 모델로 번역하는 중'); return await callLines(ls, temp, say, alt, null, gl); } catch (e2) { }
+        try { say && say('막힌 부분을 다른 모델로 번역하는 중'); return await callLines(ls, temp, say, alt, null, gl); } catch (e2) { if (HARDSTOP.test(e2.message || '')) throw e2; }
       }
       say && say('차단된 부분을 나눠서 번역하는 중');
       var n = Math.min(4, ls.length), size = Math.ceil(ls.length / n), parts = [];
@@ -110,9 +112,9 @@
     async function one(x, model, sys) {
       for (var k = 0; k < 2; k++) {
         try {
-          if (sys) return scrubAll(String(await callApi(x, 0.4, sys, null, model || null, null)).split(/\n+/)).join(' ') || null;
+          if (sys) return scrubAll(String(await callApi(x, 0.4, sys, null, model || null, null, gl && gl.bud)).split(/\n+/)).join(' ') || null;
           return (await callLines([x], temp, null, model || null, null, gl)).join(' ') || null;
-        } catch (e) { if (BLOCKED.test(e.message || '')) return null; await sleep(2500 * (k + 1)); }
+        } catch (e) { if (HARDSTOP.test(e.message || '')) throw e; if (BLOCKED.test(e.message || '')) return null; await sleep(2500 * (k + 1)); }
       }
       return null;
     }
@@ -125,7 +127,7 @@
     if (ps.length > 1) {
       say && say(lv === 0 ? '막힌 문단을 문장마다 따로 번역하는 중' : '막힌 문장을 더 잘게 나눠 번역하는 중');
       var rs = new Array(ps.length), qi = 0;
-      async function worker() { // 한꺼번에 보내면 구글이 '요청이 너무 많음'으로 막아서 두 개씩
+      async function worker() { // 한꺼번에 보내면 '요청이 너무 많음'으로 막혀서 두 개씩
         while (qi < ps.length) {
           var i = qi++, p = ps[i], r = await tries(p);
           rs[i] = r != null ? r : (lv < 2 && p.length > (latLen(p) > hanOnly(p) * 3 ? 24 : 6) ? await fragTr(p, lv + 1, temp, null, gl) : ''); // 끝까지 안 되는 작은 조각은 원문을 남기지 않고 뺌
@@ -138,17 +140,20 @@
     var r1 = await tries(t);
     return head + (r1 != null ? r1.replace(/\[제목\]\s*/g, '') : '');
   }
-  // 원문을 800자 안팎 덩어리로 나눔 (네 덩어리씩 동시에 번역), 첫 줄은 제목
+  // 원문을 덩어리로 나눔 (네 덩어리씩 동시에 번역), 첫 줄은 제목.
+  // 번역 지시문(600자 남짓)이 요청마다 붙어서, 덩어리가 작으면 입력의 절반 가까이가 지시문 → 2000자 안팎으로 크게.
+  // 첫 덩어리만 반 크기: 화를 열었을 때 첫 화면이 빨리 뜨게
   function makeChunks(ch) {
     var src = ['[제목] ' + ch.title].concat(ch.lines), chunks = [], cur = [], n = 0;
-    var MAXC = langOf(ch.lines.slice(0, 40).join(' ')) === 'en' ? 2400 : 800; // 영어는 같은 내용이 글자 수로 3배쯤이라 덩어리를 크게
+    var MAXC = langOf(ch.lines.slice(0, 40).join(' ')) === 'en' ? 6000 : 2000; // 영어는 같은 내용이 글자 수로 3배쯤
     src.forEach(function (l) {
-      if (n + l.length > MAXC && cur.length) { chunks.push(cur); cur = []; n = 0; }
+      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length) { chunks.push(cur); cur = []; n = 0; }
       cur.push(l); n += l.length + 1;
     });
     if (cur.length) chunks.push(cur);
     return chunks;
   }
+  function chunkHash(chunks) { var s = chunks.map(function (c) { return c.join('\n'); }).join('\u0001'), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return chunks.length + ':' + (h >>> 0).toString(36); }
   function splitTitle(res, title) {
     var t = title;
     res = res.filter(function (l) { var m = l.match(/^\[제목\]\s*(.*)$/); if (m) { t = m[1] || t; return false; } return true; });
@@ -162,7 +167,7 @@
     if (hit && isBadV(hit)) { cacheDel(ch.url); hit = null; }
     if (hit && LOADT.test(stripNum(hit.title || '') || hit.title || '') && ch.title && !LOADT.test(ch.title)) { // 예전에 '로딩 중'을 제목으로 저장한 화
       hit.title = ch.title; cachePut(ch.url, hit, ch.id);
-      (function (h0) { callApi('[제목] ' + ch.title).then(function (o) { var t1 = (splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0] || '').trim(); if (t1 && !LOADT.test(t1)) { h0.title = t1; cachePut(ch.url, h0, ch.id); chapters.forEach(function (c) { if (ckey(c.ch.url) === ckey(ch.url)) setTitle(c, t1); }); } }).catch(function () { }); })(hit);
+      (function (h0) { callApi(ch.title, 0.2, titleSys(cfg(), ch.id, ch.title), null, null, null, { n: 2 }).then(function (o) { var t1 = (splitTitle(o.split(/\n+/), '').title || o.split(/\n+/)[0] || '').trim(); if (t1 && !LOADT.test(t1)) { h0.title = t1; cachePut(ch.url, h0, ch.id); chapters.forEach(function (c) { if (ckey(c.ch.url) === ckey(ch.url)) setTitle(c, t1); }); } }).catch(function () { }); })(hit);
     }
     if (hit && badTitle(hit.title)) { var nn0 = chNum(ch.title || ''); hit.title = nn0 != null && nn0 >= 1 ? '제' + (nn0 | 0) + '화' : (ch.title || ''); cachePut(ch.url, hit, ch.id); }
     if (hit) hit = liftCached(ch.url, hit);
@@ -170,7 +175,7 @@
       hit.lines = hit.lines.map(function (l) { return BLKL.test(l) ? l : scrub(l); }).filter(Boolean); delete hit.parts; cachePut(ch.url, hit, ch.id);
     }
     if (hit && hit.lines && hit.lines.length) {
-      if (hit.parts && hit.parts.length === chunks.length) {
+      if (hit.parts && hit.parts.length === chunks.length && ch.lines && ch.lines.length) { // 원문을 못 읽은 채 연 화는 덩어리를 나누지 않음
         var k = 0;
         hit.parts.forEach(function (cnt, i) { onPart && onPart(i, hit.lines.slice(k, k + cnt), hit.title); k += cnt; });
       } else onPart && onPart(-1, hit.lines, hit.title);
@@ -181,8 +186,18 @@
     if (ctl.title) title = ctl.title;
     var res = new Array(chunks.length), nextI = 0;
     var say = function (m) { ctl.status = m; ctl.statusTs = Date.now(); ctl.onStatus && ctl.onStatus(m); };
-    var failed = false, gl = { wid: ch.id, learn: {} };
-    function lim() { return ctl.limit == null ? chunks.length : Math.min(chunks.length, ctl.limit); }
+    // 한 화에 쓸 요청 수 상한: 덩어리마다 다섯 번(처음, 이상하게 나와 다시, 막혀서 나눔) + 막힌 문장을 잘게 나눠 보낼 몫. 다 쓰면 멈추고, 다시 시도하면 새로 셈
+    var failed = false, gl = { wid: ch.id, learn: {}, bud: { n: Math.min(80, chunks.length * 5 + 15) } };
+    // 끝난 덩어리는 바로 저장: 실패하거나 창을 닫았다 다시 열어도 그 덩어리는 다시 보내지 않음 (원문이 바뀌면 버림)
+    var pk = 'pt:' + ckey(ch.url), ph = chunkHash(chunks), pt = gget(pk, null);
+    if (!pt || pt.h !== ph || ch.retrans) pt = { h: ph, p: {}, t: null }; // '이 화 다시 번역'은 새로
+    ctl.keep = ctl.keep || {};
+    Object.keys(pt.p).forEach(function (i) { if (!ctl.keep[i]) ctl.keep[i] = pt.p[i]; });
+    if (pt.t && !ctl.title) title = pt.t;
+    // 처음 쓰는 모델(또는 설정)이면 첫 덩어리만 먼저 보내 봄: 데이터 정책에 맞는 업체가 없거나 추론을 끌 수 없는 모델일 때
+    // 덩어리 네 개를 한꺼번에 보내 모두 헛돌지 않게
+    var C1 = cfg() || {}, m1 = String(C1.m || '').trim(), gate = (C1.okm || {})[m1 + '|' + ((C1.rlv || {})[m1] || 0)] ? 0 : 1;
+    function lim() { var n = ctl.limit == null ? chunks.length : Math.min(chunks.length, ctl.limit); return gate ? Math.min(n, gate) : n; }
     async function worker() {
       while (nextI < lim() && !failed) {
         var i = nextI++;
@@ -193,10 +208,12 @@
         if (ctl.cancel) throw new Error('취소됨');
         if (i === 0) title = r.title;
         res[i] = r.lines;
+        if (!(ctl.keep && ctl.keep[i] === r.lines)) { pt.p[i] = r.lines; if (i === 0) pt.t = title; try { gset(pk, pt); } catch (e) { } }
         onPart && onPart(i, r.lines, title);
       }
     }
     var W = 4, mk = function () { var a = []; for (var w = 0; w < W; w++) a.push(worker()); return a; };
+    if (gate) { while (gate <= chunks.length && ctl.keep[gate - 1]) gate++; await worker(); gate = 0; } // 먼저 한 덩어리 (저장해 둔 덩어리는 건너뜀)
     var workers = mk(); // 네 덩어리씩 동시에
     for (;;) {
       await Promise.all(workers);
@@ -207,7 +224,7 @@
     res.forEach(function (ls) { outLines = outLines.concat(ls); parts.push(ls.length); });
     if (!outLines.length) throw new Error('번역 결과가 비어 있어요');
     var v = { title: title, lines: outLines, parts: parts };
-    cachePut(ch.url, v, ch.id);
+    cachePut(ch.url, v, ch.id); gdel(pk);
     try { saveNames(ch.id, gl.learn); } catch (e) { } // 새로 나온 인물 이름은 이름표에 추가 (이미 있는 건 그대로)
     return v;
   }

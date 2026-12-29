@@ -38,8 +38,8 @@
       var it = chapters[curIndex()] || lastItem();
       var sys = '너는 중국어 웹소설 제목 번역가다. 각 줄은 한 화의 제목이다. 줄마다 한국어로 번역해 같은 줄 수로만 출력한다. 번호는 숫자 그대로 두고, 사람 이름은 한국 한자음으로 쓴다. 설명은 붙이지 않는다.' +
         (it && namesText(it.ch.id) ? '\n\n인물 이름 표기:\n' + namesText(it.ch.id) : '');
-      var out = (await callApi(found.map(function (f) { return f.t; }).join('\n'), 0.2, sys)).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
-      if (out.some(badTitle) || out.length !== found.length) throw new Error('구글이 제목 번역을 거절했어요'); // 거절 문구가 제목 자리에 들어가지 않게 통째로 버림
+      var out = (await callApi(found.map(function (f) { return f.t; }).join('\n'), 0.2, sys, null, null, null, { n: 3 })).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (out.some(badTitle) || out.length !== found.length) throw new Error('모델이 제목 번역을 거절했어요'); // 거절 문구가 제목 자리에 들어가지 않게 통째로 버림
       var n = 0;
       found.forEach(function (f, k) {
         var ko = out[k]; if (!ko || hanOnly(ko) > ko.length / 2 || latLen(ko) > ko.length / 2) return;
@@ -433,7 +433,7 @@
     tocNoSub = noSub; idxFlush();
     var c = pgB.querySelector('.row.cur'); if (c) pgB.scrollTop = c.offsetTop - pgB.clientHeight / 2;
     var miss = Object.keys(ttMiss).filter(function (t) { return !(ttTried[it.ch.id] || {})[t]; });
-    if (miss.length && cfg()) ttTranslate(it.ch.id, miss);
+    if (miss.length && orReady(cfg())) ttTranslate(it.ch.id, miss);
   }
   // 목차 제목만 미리 번역 (화 본문은 번역하지 않음). 작품마다 'tt:작품키'에 원문 제목 → 번역 제목으로 저장
   var ttTried = {}, ttBusy = {};
@@ -445,9 +445,11 @@
     var sys = (en ? '너는 영어 웹소설 제목 번역가다. 각 줄은 한 화의 소제목이다. 줄마다 자연스러운 한국어로 번역하고, 사람 이름은 외래어 표기법에 맞춰 한글로 쓴다.'
       : '너는 중국어 웹소설 제목 번역가다. 각 줄은 한 화의 소제목이다. 줄마다 자연스러운 한국어로 번역하고, 사람 이름은 한국 한자음으로 읽는다.') +
       ' 입력과 같은 줄 수로, 번역한 제목만 한 줄에 하나씩 출력한다. 번호·원문·설명을 붙이지 않는다.' + (namesText(wid) ? '\n\n인물 이름 표기:\n' + namesText(wid) : '');
+    var bud = { n: Math.ceil(titles.length / 60) * 3 + 4 }; // 반으로 나눠 다시 하는 것도 상한
     async function batch(arr) { // 막히거나 줄 수가 안 맞으면 반으로 나눠 다시
       var out = null;
-      try { out = scrubAll((await callApi(arr.join('\n'), 0.2, sys)).split(/\n+/)).map(function (x) { return x.replace(/^\s*(\d+[.)]\s*|[-•]\s*)/, '').trim(); }); } catch (e) { out = null; }
+      if (bud.n <= 0) return;
+      try { out = scrubAll((await callApi(arr.join('\n'), 0.2, sys, null, null, null, bud)).split(/\n+/)).map(function (x) { return x.replace(/^\s*(\d+[.)]\s*|[-•]\s*)/, '').trim(); }); } catch (e) { out = null; }
       if (out && out.length === arr.length && !out.some(function (x) { return !x || badTitle(x) || hanOnly(x) > x.length / 2; })) {
         var T = gget('tt:' + wid, {}) || {}; arr.forEach(function (t, k) { T[t] = out[k]; }); gset('tt:' + wid, T); got += arr.length; return;
       }
