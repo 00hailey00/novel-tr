@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.0
+// @version      2.5.1
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -4354,7 +4354,10 @@
       '<label>\uc6a9\uc5b4\uc9d1 (\uc120\ud0dd)</label><div class="h">\ud55c \uc904\uc5d0 \ud558\ub098\uc529 \uc6d0\ubb38=\ubc88\uc5ed. \uc138\ud2b8\ub85c \ub098\ub220 \ucf1c\uace0 \ub04c \uc218 \uc788\uc5b4\uc694. \ucf20 \uc138\ud2b8\uc5d0\uc11c \uc6d0\ubb38\uc5d0 \ub098\uc624\ub294 \ub9d0\ub9cc \ubc88\uc5ed\uc5d0 \uc368\uc694. \uc6d0\ubb38 \ucabd \ub9d0\uc774 \ud55c\uc790\uc778 \uc138\ud2b8\ub294 \uc911\uad6d\uc5b4 \uc18c\uc124\uc5d0\ub9cc, \uc601\uc5b4\uc778 \uc138\ud2b8\ub294 \uc601\uc5b4 \uc18c\uc124\uc5d0\ub9cc \uc368\uc11c \ub458 \ub2e4 \ucf1c \ub46c\ub3c4 \uad1c\ucc2e\uc544\uc694.</div>' +
       '<div id="gsw"></div><button id="gadd" class="sec" type="button">+ \uc138\ud2b8 \ucd94\uac00</button>' +
       '<label for="rep">\ub300\uccb4\uc5b4 (\uc120\ud0dd)</label><textarea id="rep" placeholder="\ud669\ubd80/\ubd80\ud669, \uc601\ud76c/\ub839\ud76c"></textarea><div class="h">\ubc88\uc5ed\ub41c \ubcf8\ubb38\uc5d0\uc11c \uc55e\ub9d0\uc744 \ub4b7\ub9d0\ub85c \ubc14\uafd4 \ubcf4\uc5ec \uc918\uc694. \uc27c\ud45c\ub098 \uc904\ubc14\uafc8\uc73c\ub85c \uc5ec\ub7ec \uac1c. \uc774\ubbf8 \ubc88\uc5ed\ud55c \ud654\uc5d0\ub3c4 \ubc14\ub85c \uc801\uc6a9\ub418\uace0, \uc9c0\uc6b0\uba74 \uc6d0\ub798\ub300\ub85c \ub3cc\uc544\uac00\uc694.</div>' +
-      '<button id="save">\uc800\uc7a5</button><button id="test" class="sec">\uc5f0\uacb0 \ud14c\uc2a4\ud2b8</button><button id="del" class="sec">\uc800\uc7a5\ub41c \ud0a4 \uc0ad\uc81c</button><div id="msg"></div></main>';
+      '<button id="save">\uc800\uc7a5</button><button id="test" class="sec">\uc5f0\uacb0 \ud14c\uc2a4\ud2b8</button><button id="del" class="sec">\uc800\uc7a5\ub41c \ud0a4 \uc0ad\uc81c</button>' +
+      '<label for="bk">\ubc31\uc5c5\uc5d0\uc11c \uc6a9\uc5b4\uc9d1 \ub418\uc0b4\ub9ac\uae30</label><input id="bk" type="file" accept=".zip,application/zip">' +
+      '<div class="h">Violentmonkey\uc5d0\uc11c \ub0b4\ubcf4\ub0b8 \ubc31\uc5c5 zip\uc744 \uace0\ub974\uba74, \uadf8 \uc548\uc758 \uc6a9\uc5b4\uc9d1 \uc138\ud2b8\uc640 \ub300\uccb4\uc5b4\ub9cc \uc9c0\uae08 \uc124\uc815\uc5d0 \ub354\ud574\uc694. \ud0a4\uc640 \uc11c\uc7ac, \ubc88\uc5ed\ud574 \ub454 \ud654\ub294 \uac74\ub4dc\ub9ac\uc9c0 \uc54a\uc544\uc694. \ud30c\uc77c\uc740 \uc774 \ud3f0 \uc548\uc5d0\uc11c\ub9cc \uc77d\uc5b4\uc694.</div>' +
+      '<div id="msg"></div></main>';
     var $ = function (id) { return document.getElementById(id); };
     var gsl = [], gDelI = -1, dirty = false;
     function gsRender() {
@@ -4417,6 +4420,60 @@
       msg('\ud14c\uc2a4\ud2b8 \uc911\u2026', true);
       try { var o = await callApi('\u4f60\u597d\uff0c\u4e16\u754c\u3002', 0, '\uc785\ub825\uc744 \ud55c\uad6d\uc5b4\ub85c \ubc88\uc5ed\ud574 \ubc88\uc5ed\ubb38\ub9cc \ucd9c\ub825\ud55c\ub2e4.', null, null, null, { n: 1 }); msg('\uc5f0\uacb0 \uc131\uacf5! \uc608\uc2dc \ubc88\uc5ed: ' + o.split(/\n/)[0].slice(0, 40), true); }
       catch (e) { msg('\uc2e4\ud328: ' + e.message); }
+    };
+    // \ubc31\uc5c5 zip \uc77d\uae30: \uc555\ucd95\uc744 \uc774 \ud398\uc774\uc9c0 \uc548\uc5d0\uc11c \ud480\uace0(\ubc16\uc73c\ub85c \ubcf4\ub0b4\uc9c0 \uc54a\uc74c), \ub4e4\uc5b4 \uc788\ub294 JSON\uc5d0\uc11c \uc6a9\uc5b4\uc9d1(gs, \uc608\uc804 g)\uc774 \uc788\ub294 \uc124\uc815\uc744 \ucc3e\uc74c.
+    // Violentmonkey\ub294 \uc800\uc7a5\uac12\uc744 'o{...}'\ucc98\ub7fc \uc55e\uc5d0 \uc885\ub958 \uae00\uc790\ub97c \ubd99\uc5ec \ub450\uae30\ub3c4 \ud574\uc11c, \uae00\uc790 \ud558\ub098\ub97c \ub5bc\uace0\ub3c4 \uc77d\uc5b4 \ubd04
+    async function unzip(buf) {
+      var dv = new DataView(buf), u8 = new Uint8Array(buf), out = {}, e = -1;
+      for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+      if (e < 0) throw new Error('zip \ud30c\uc77c\uc774 \uc544\ub2c8\uc5d0\uc694');
+      var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true);
+      for (var k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        var meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+        var name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+        var ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + csz), data = null;
+        if (!/\.user\.js$/i.test(name) && csz < 50e6) {
+          if (meth === 0) data = raw;
+          else if (meth === 8 && typeof DecompressionStream !== 'undefined') data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+          if (data) out[name] = new TextDecoder().decode(data);
+        }
+        p += 46 + nl + xl + cl;
+      }
+      return out;
+    }
+    function findCfgs(files) {
+      var found = [];
+      function dec(v) { if (typeof v !== 'string' || v.length < 2) return null; var t = v; for (var a = 0; a < 2; a++) { try { var j = JSON.parse(t); if (j && typeof j === 'object') return j; if (typeof j === 'string') { t = j; continue; } } catch (e) { } t = t.slice(1); } return null; }
+      function walk(o, d) {
+        if (!o || d > 8) return;
+        if (typeof o === 'string') { var j = dec(o); if (j) walk(j, d + 1); return; }
+        if (typeof o !== 'object') return;
+        if ((Array.isArray(o.gs) && o.gs.length) || (typeof o.g === 'string' && o.g.trim())) found.push(o);
+        Object.keys(o).forEach(function (k) { walk(o[k], d + 1); });
+      }
+      Object.keys(files).forEach(function (f) { var j; try { j = JSON.parse(files[f]); } catch (e) { return; } walk(j, 0); });
+      return found;
+    }
+    $('bk').onchange = async function () {
+      var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+      msg('\ubc31\uc5c5\uc744 \uc77d\ub294 \uc911\u2026', true);
+      try {
+        var cs = findCfgs(await unzip(await f.arrayBuffer()));
+        if (!cs.length) return msg('\ubc31\uc5c5\uc5d0\uc11c \uc6a9\uc5b4\uc9d1\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694. Violentmonkey\uc5d0\uc11c "\uac12 \ud3ec\ud568"\uc73c\ub85c \ub0b4\ubcf4\ub0b8 zip\uc778\uc9c0 \ud655\uc778\ud574 \uc8fc\uc138\uc694.');
+        var C0 = gget('cfg', {}) || {}, cur = glossSets(C0), have = {}, add = 0, repAdd = false;
+        cur = cur.slice(); cur.forEach(function (S) { have[glossRows(S.t || '').join('\n')] = 1; });
+        cs.forEach(function (B) {
+          glossSets(B).forEach(function (S) {
+            var t = glossRows(S.t || '').join('\n'); if (!t || have[t]) return; have[t] = 1;
+            cur.push({ n: (S.n || '\uc6a9\uc5b4\uc9d1') + (cur.some(function (x) { return x.n === S.n; }) ? ' (\ubc31\uc5c5)' : ''), on: S.on ? 1 : 0, t: t }); add++;
+          });
+          if (B.rep && !String(C0.rep || '').trim()) { C0.rep = B.rep; repAdd = true; }
+        });
+        if (!add && !repAdd) return msg('\ubc31\uc5c5\uc758 \uc6a9\uc5b4\uc9d1\uc740 \uc774\ubbf8 \uc9c0\uae08 \uc124\uc815\uc5d0 \ub2e4 \ub4e4\uc5b4 \uc788\uc5b4\uc694.', true);
+        C0.gs = cur; delete C0.g; gset('cfg', C0); refresh();
+        msg('\ub418\uc0b4\ub838\uc5b4\uc694: \uc6a9\uc5b4\uc9d1 \uc138\ud2b8 ' + add + '\uac1c' + (repAdd ? ', \ub300\uccb4\uc5b4' : '') + '. \uc544\ub798\uc5d0\uc11c \ud655\uc778\ud558\uace0 \ud544\uc694 \uc5c6\ub294 \uac74 \uc9c0\uc6b0\uc138\uc694.', true);
+      } catch (e) { msg('\ubc31\uc5c5\uc744 \uc77d\uc9c0 \ubabb\ud588\uc5b4\uc694: ' + String(e.message || e).slice(0, 60)); }
     };
     $('del').onclick = function () { var C0 = gget('cfg', {}) || {}; delete C0.key; delete C0.sa; gset('cfg', C0); gdel('tok'); refresh(); msg('\ud0a4\ub97c \uc9c0\uc6e0\uc5b4\uc694. \uc6a9\uc5b4\uc9d1\uacfc \ub2e4\ub978 \uc124\uc815\uc740 \uadf8\ub300\ub85c\uc608\uc694.', true); }; // \ud0a4\ub9cc \uc9c0\uc6c0 (\uc608\uc804 \uad6c\uae00 \ud0a4\ub3c4)
     refresh();

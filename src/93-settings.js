@@ -28,7 +28,10 @@
       '<label>용어집 (선택)</label><div class="h">한 줄에 하나씩 원문=번역. 세트로 나눠 켜고 끌 수 있어요. 켠 세트에서 원문에 나오는 말만 번역에 써요. 원문 쪽 말이 한자인 세트는 중국어 소설에만, 영어인 세트는 영어 소설에만 써서 둘 다 켜 둬도 괜찮아요.</div>' +
       '<div id="gsw"></div><button id="gadd" class="sec" type="button">+ 세트 추가</button>' +
       '<label for="rep">대체어 (선택)</label><textarea id="rep" placeholder="황부/부황, 영희/령희"></textarea><div class="h">번역된 본문에서 앞말을 뒷말로 바꿔 보여 줘요. 쉼표나 줄바꿈으로 여러 개. 이미 번역한 화에도 바로 적용되고, 지우면 원래대로 돌아가요.</div>' +
-      '<button id="save">저장</button><button id="test" class="sec">연결 테스트</button><button id="del" class="sec">저장된 키 삭제</button><div id="msg"></div></main>';
+      '<button id="save">저장</button><button id="test" class="sec">연결 테스트</button><button id="del" class="sec">저장된 키 삭제</button>' +
+      '<label for="bk">백업에서 용어집 되살리기</label><input id="bk" type="file" accept=".zip,application/zip">' +
+      '<div class="h">Violentmonkey에서 내보낸 백업 zip을 고르면, 그 안의 용어집 세트와 대체어만 지금 설정에 더해요. 키와 서재, 번역해 둔 화는 건드리지 않아요. 파일은 이 폰 안에서만 읽어요.</div>' +
+      '<div id="msg"></div></main>';
     var $ = function (id) { return document.getElementById(id); };
     var gsl = [], gDelI = -1, dirty = false;
     function gsRender() {
@@ -91,6 +94,60 @@
       msg('테스트 중…', true);
       try { var o = await callApi('你好，世界。', 0, '입력을 한국어로 번역해 번역문만 출력한다.', null, null, null, { n: 1 }); msg('연결 성공! 예시 번역: ' + o.split(/\n/)[0].slice(0, 40), true); }
       catch (e) { msg('실패: ' + e.message); }
+    };
+    // 백업 zip 읽기: 압축을 이 페이지 안에서 풀고(밖으로 보내지 않음), 들어 있는 JSON에서 용어집(gs, 예전 g)이 있는 설정을 찾음.
+    // Violentmonkey는 저장값을 'o{...}'처럼 앞에 종류 글자를 붙여 두기도 해서, 글자 하나를 떼고도 읽어 봄
+    async function unzip(buf) {
+      var dv = new DataView(buf), u8 = new Uint8Array(buf), out = {}, e = -1;
+      for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+      if (e < 0) throw new Error('zip 파일이 아니에요');
+      var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true);
+      for (var k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        var meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+        var name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+        var ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = u8.subarray(ds, ds + csz), data = null;
+        if (!/\.user\.js$/i.test(name) && csz < 50e6) {
+          if (meth === 0) data = raw;
+          else if (meth === 8 && typeof DecompressionStream !== 'undefined') data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+          if (data) out[name] = new TextDecoder().decode(data);
+        }
+        p += 46 + nl + xl + cl;
+      }
+      return out;
+    }
+    function findCfgs(files) {
+      var found = [];
+      function dec(v) { if (typeof v !== 'string' || v.length < 2) return null; var t = v; for (var a = 0; a < 2; a++) { try { var j = JSON.parse(t); if (j && typeof j === 'object') return j; if (typeof j === 'string') { t = j; continue; } } catch (e) { } t = t.slice(1); } return null; }
+      function walk(o, d) {
+        if (!o || d > 8) return;
+        if (typeof o === 'string') { var j = dec(o); if (j) walk(j, d + 1); return; }
+        if (typeof o !== 'object') return;
+        if ((Array.isArray(o.gs) && o.gs.length) || (typeof o.g === 'string' && o.g.trim())) found.push(o);
+        Object.keys(o).forEach(function (k) { walk(o[k], d + 1); });
+      }
+      Object.keys(files).forEach(function (f) { var j; try { j = JSON.parse(files[f]); } catch (e) { return; } walk(j, 0); });
+      return found;
+    }
+    $('bk').onchange = async function () {
+      var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+      msg('백업을 읽는 중…', true);
+      try {
+        var cs = findCfgs(await unzip(await f.arrayBuffer()));
+        if (!cs.length) return msg('백업에서 용어집을 찾지 못했어요. Violentmonkey에서 "값 포함"으로 내보낸 zip인지 확인해 주세요.');
+        var C0 = gget('cfg', {}) || {}, cur = glossSets(C0), have = {}, add = 0, repAdd = false;
+        cur = cur.slice(); cur.forEach(function (S) { have[glossRows(S.t || '').join('\n')] = 1; });
+        cs.forEach(function (B) {
+          glossSets(B).forEach(function (S) {
+            var t = glossRows(S.t || '').join('\n'); if (!t || have[t]) return; have[t] = 1;
+            cur.push({ n: (S.n || '용어집') + (cur.some(function (x) { return x.n === S.n; }) ? ' (백업)' : ''), on: S.on ? 1 : 0, t: t }); add++;
+          });
+          if (B.rep && !String(C0.rep || '').trim()) { C0.rep = B.rep; repAdd = true; }
+        });
+        if (!add && !repAdd) return msg('백업의 용어집은 이미 지금 설정에 다 들어 있어요.', true);
+        C0.gs = cur; delete C0.g; gset('cfg', C0); refresh();
+        msg('되살렸어요: 용어집 세트 ' + add + '개' + (repAdd ? ', 대체어' : '') + '. 아래에서 확인하고 필요 없는 건 지우세요.', true);
+      } catch (e) { msg('백업을 읽지 못했어요: ' + String(e.message || e).slice(0, 60)); }
     };
     $('del').onclick = function () { var C0 = gget('cfg', {}) || {}; delete C0.key; delete C0.sa; gset('cfg', C0); gdel('tok'); refresh(); msg('키를 지웠어요. 용어집과 다른 설정은 그대로예요.', true); }; // 키만 지움 (예전 구글 키도)
     refresh();
