@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.1
+// @version      2.5.2
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -4423,6 +4423,16 @@
     };
     // \ubc31\uc5c5 zip \uc77d\uae30: \uc555\ucd95\uc744 \uc774 \ud398\uc774\uc9c0 \uc548\uc5d0\uc11c \ud480\uace0(\ubc16\uc73c\ub85c \ubcf4\ub0b4\uc9c0 \uc54a\uc74c), \ub4e4\uc5b4 \uc788\ub294 JSON\uc5d0\uc11c \uc6a9\uc5b4\uc9d1(gs, \uc608\uc804 g)\uc774 \uc788\ub294 \uc124\uc815\uc744 \ucc3e\uc74c.
     // Violentmonkey\ub294 \uc800\uc7a5\uac12\uc744 'o{...}'\ucc98\ub7fc \uc55e\uc5d0 \uc885\ub958 \uae00\uc790\ub97c \ubd99\uc5ec \ub450\uae30\ub3c4 \ud574\uc11c, \uae00\uc790 \ud558\ub098\ub97c \ub5bc\uace0\ub3c4 \uc77d\uc5b4 \ubd04
+    // \ud30c\uc77c \uc77d\uae30: \ud30c\uc774\uc5b4\ud3ed\uc2a4 \ud655\uc7a5 \uc548\uc5d0\uc11c\ub294 \ud398\uc774\uc9c0\uac00 \uc900 \ud30c\uc77c\uc758 ArrayBuffer\ub97c \uc9c1\uc811 \ub9cc\uc9c0\uba74 'Permission denied'\uac00 \ub098\uc11c,
+    // \uae00\uc790\uc5f4(\ubc14\uc774\ud2b8\ub9c8\ub2e4 \ud55c \uae00\uc790)\ub85c \uc77d\uc5b4 \ud655\uc7a5 \ucabd\uc5d0\uc11c \uc0c8\ub85c \ubc14\uc774\ud2b8 \ubc30\uc5f4\uc744 \ub9cc\ub4e6
+    function readBytes(f) {
+      return new Promise(function (ok, no) {
+        var fr = new FileReader();
+        fr.onload = function () { var s = String(fr.result), n = s.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = s.charCodeAt(i) & 255; ok(u.buffer); };
+        fr.onerror = function () { no(new Error('\ud30c\uc77c\uc744 \uc5f4\uc9c0 \ubabb\ud588\uc5b4\uc694')); };
+        fr.readAsBinaryString(f);
+      });
+    }
     async function unzip(buf) {
       var dv = new DataView(buf), u8 = new Uint8Array(buf), out = {}, e = -1;
       for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
@@ -4459,7 +4469,7 @@
       var f = this.files && this.files[0]; this.value = ''; if (!f) return;
       msg('\ubc31\uc5c5\uc744 \uc77d\ub294 \uc911\u2026', true);
       try {
-        var cs = findCfgs(await unzip(await f.arrayBuffer()));
+        var cs = findCfgs(await unzip(await readBytes(f)));
         if (!cs.length) return msg('\ubc31\uc5c5\uc5d0\uc11c \uc6a9\uc5b4\uc9d1\uc744 \ucc3e\uc9c0 \ubabb\ud588\uc5b4\uc694. Violentmonkey\uc5d0\uc11c "\uac12 \ud3ec\ud568"\uc73c\ub85c \ub0b4\ubcf4\ub0b8 zip\uc778\uc9c0 \ud655\uc778\ud574 \uc8fc\uc138\uc694.');
         var C0 = gget('cfg', {}) || {}, cur = glossSets(C0), have = {}, add = 0, repAdd = false;
         cur = cur.slice(); cur.forEach(function (S) { have[glossRows(S.t || '').join('\n')] = 1; });

@@ -97,6 +97,16 @@
     };
     // 백업 zip 읽기: 압축을 이 페이지 안에서 풀고(밖으로 보내지 않음), 들어 있는 JSON에서 용어집(gs, 예전 g)이 있는 설정을 찾음.
     // Violentmonkey는 저장값을 'o{...}'처럼 앞에 종류 글자를 붙여 두기도 해서, 글자 하나를 떼고도 읽어 봄
+    // 파일 읽기: 파이어폭스 확장 안에서는 페이지가 준 파일의 ArrayBuffer를 직접 만지면 'Permission denied'가 나서,
+    // 글자열(바이트마다 한 글자)로 읽어 확장 쪽에서 새로 바이트 배열을 만듦
+    function readBytes(f) {
+      return new Promise(function (ok, no) {
+        var fr = new FileReader();
+        fr.onload = function () { var s = String(fr.result), n = s.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = s.charCodeAt(i) & 255; ok(u.buffer); };
+        fr.onerror = function () { no(new Error('파일을 열지 못했어요')); };
+        fr.readAsBinaryString(f);
+      });
+    }
     async function unzip(buf) {
       var dv = new DataView(buf), u8 = new Uint8Array(buf), out = {}, e = -1;
       for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
@@ -133,7 +143,7 @@
       var f = this.files && this.files[0]; this.value = ''; if (!f) return;
       msg('백업을 읽는 중…', true);
       try {
-        var cs = findCfgs(await unzip(await f.arrayBuffer()));
+        var cs = findCfgs(await unzip(await readBytes(f)));
         if (!cs.length) return msg('백업에서 용어집을 찾지 못했어요. Violentmonkey에서 "값 포함"으로 내보낸 zip인지 확인해 주세요.');
         var C0 = gget('cfg', {}) || {}, cur = glossSets(C0), have = {}, add = 0, repAdd = false;
         cur = cur.slice(); cur.forEach(function (S) { have[glossRows(S.t || '').join('\n')] = 1; });
