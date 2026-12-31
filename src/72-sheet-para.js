@@ -192,7 +192,7 @@
     for (var i = 0; i < ps.length; i++) {
       var p = ps[i], src = it.v.lines[p._idx].replace(BLKL, '');
       p.classList.add('busy');
-      try { var out = (await translateLines([src], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' ').trim(); if (out && out !== src) setPara(it, p, out); else if (!out) delParagraph(p); } catch (e) { }
+      try { var out = (await fixHan(await translateLines([src], 1, 0.7, null, null, { wid: it.ch.id, learn: {} }), it.ch.id, { bud: { n: 2 } })).join(' ').trim(); if (out && out !== src) setPara(it, p, out); else if (!out) delParagraph(p); } catch (e) { }
       p.classList.remove('busy');
     }
     it._fixingBlk = false;
@@ -202,7 +202,7 @@
     var it = itemOf(p); if (!it) return;
     if (BLKL.test(p.textContent)) { // 막혔던 문단은 교정 대신 쪼개서 번역
       p.classList.add('busy');
-      try { var o0 = (await translateLines([p.textContent.replace(BLKL, '')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' '); (p._hist = p._hist || []).push(p.textContent); setPara(it, p, o0); toast('다시 번역했어요'); }
+      try { var o0 = (await fixHan(await translateLines([p.textContent.replace(BLKL, '')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} }), it.ch.id, { bud: { n: 2 } })).join(' '); (p._hist = p._hist || []).push(p.textContent); setPara(it, p, o0); toast('다시 번역했어요'); }
       catch (e) { toast('다시 번역하지 못했어요: ' + e.message.slice(0, 60)); }
       p.classList.remove('busy'); return;
     }
@@ -220,7 +220,7 @@
       } catch (e1) { // 막히면(SAFETY 등) 이 문단의 원문만 골라 문장·구절로 쪼개 번역
         if (!blockedErr(e1)) throw e1;
         var one = srcLineFor(it, p); if (!one) throw new Error('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요');
-        out = (await translateLines([one], 1, 0.7, null, null, { wid: it.ch.id, learn: {} })).join(' ').trim(); how = ' (막혀서 잘게 나눠 번역했어요)';
+        out = (await fixHan(await translateLines([one], 1, 0.7, null, null, { wid: it.ch.id, learn: {} }), it.ch.id, { bud: { n: 2 } })).join(' ').trim(); how = ' (막혀서 잘게 나눠 번역했어요)';
         if (!out) throw new Error('이 문단은 모델이 끝까지 번역을 막았어요');
       }
       (p._hist = p._hist || []).push(p.textContent);

@@ -169,7 +169,7 @@
     var out = lines.slice(), bad = [];
     var map = null;
     out.forEach(function (l, i) {
-      if (!hanN(l)) return;
+      if (!hanN(l) || BLKL.test(l)) return;
       map = map || hanMap(wid);
       map.forEach(function (pr) { if (l.indexOf(pr[0]) >= 0) l = l.split(pr[0]).join(pr[1]); });
       out[i] = l; if (hanN(l)) bad.push(i);
@@ -188,7 +188,17 @@
         if (hanN(x) < hanN(was) && gx >= gw * 0.8 && x.length < was.length * 1.6 + 20) out[bad[k]] = x; // 한자가 줄고 나머지는 거의 그대로일 때만
       });
     } catch (e) { if (HARDSTOP.test(e.message || '') && !/^LIMIT:/.test(e.message)) throw e; }
-    return out;
+    return out.map(function (l) { return hanN(l) && !BLKL.test(l) ? hanjaToHangul(l) : l; }); // 그래도 남은 한자는 한글 독음으로 (王爺 → 왕야)
+  }
+  // 요청 없이 고치기: 용어집과 이름표, 그다음 한글 독음 (번역해 둔 화를 열 때)
+  function localHan(lines, wid) {
+    var map = null;
+    return lines.map(function (l) {
+      if (!hanN(l) || BLKL.test(l)) return l; // 막힌 문단 표시 줄(원문을 담고 있음)은 그대로
+      map = map || hanMap(wid);
+      map.forEach(function (pr) { if (l.indexOf(pr[0]) >= 0) l = l.split(pr[0]).join(pr[1]); });
+      return hanN(l) ? hanjaToHangul(l) : l;
+    });
   }
   function chunkHash(chunks) { var s = chunks.map(function (c) { return c.join('\n'); }).join('\u0001'), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return chunks.length + ':' + (h >>> 0).toString(36); }
   function splitTitle(res, title) {
@@ -210,6 +220,10 @@
     if (hit) hit = liftCached(ch.url, hit);
     if (hit && hit.lines && hit.lines.some(function (l) { return !BLKL.test(l) && scrub(l) !== l; })) { // 예전에 저장된 번역의 경고문·원문 조각도 정리
       hit.lines = hit.lines.map(function (l) { return BLKL.test(l) ? l : scrub(l); }).filter(Boolean); delete hit.parts; cachePut(ch.url, hit, ch.id);
+    }
+    if (hit && hit.lines && (hit.lines.some(function (l) { return !BLKL.test(l) && hanN(l); }) || hanN(hit.title))) { // 예전에 한자가 남은 채 저장된 화: 요청 없이 고쳐서 다시 저장
+      hit.lines = localHan(hit.lines, ch.id); hit.title = localHan([hit.title || ''], ch.id)[0];
+      cachePut(ch.url, hit, ch.id);
     }
     if (hit && hit.lines && hit.lines.length) {
       if (hit.parts && hit.parts.length === chunks.length && ch.lines && ch.lines.length) { // 원문을 못 읽은 채 연 화는 덩어리를 나누지 않음

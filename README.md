@@ -54,3 +54,6 @@ tests/run.sh out/a t_an t_md    # 이름에 든 것만
 ```
 
 시험에는 node, playwright(chromium), python3가 필요해요. 번역 요청은 가짜 응답으로 막혀 있어서 키 없이 돌아가요.
+
+## 한자 독음 자료
+번역에 끝까지 남은 한자를 한글 독음으로 바꿀 때 쓰는 표(src/23-hanja.js)는 npm hanja 패키지(MIT, 원 자료 suminb/hanja)의 hanjaeum.json에서 tools/gen_hanja.js로 만들었어요.
