@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.8
+// @version      2.5.9
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -146,7 +146,32 @@
       rs.slice().sort(function (a, b) { return a.t - b.t || a.l - b.l; }).forEach(function (r, n) { r.k.setAttribute('data-nvo', n); });
     } catch (e) { }
   }
+  // \uae00\uc790\ub97c \uac70\uafb8\ub85c \uc801\uc5b4 \ub450\uace0 CSS\ub85c \ubc14\ub85c \ubcf4\uc774\uac8c \ud558\ub294 \ubcf5\uc0ac \ubc29\uc9c0(oop.tw \ub4f1): \ud654 \ub4b7\ubd80\ubd84\uc774 \ubb38\ub2e8\ub9c8\ub2e4 \uae00\uc790 \uc21c\uc11c\ub3c4, \ubb38\ub2e8 \uc21c\uc11c\ub3c4 \uac70\uafb8\ub85c \ub4e4\uc5b4 \uc788\uc74c.
+  // \uadf8\ub300\ub85c \ubcf4\ub0b4\uba74 \ubaa8\ub378\uc774 \ub73b \ubaa8\ub97c \uae00\uc744 \ubc1b\uc544 \uc774\uc57c\uae30\ub97c \uc9c0\uc5b4\ub0c4. \ubb38\uc7a5\ubd80\ud638 \uc704\uce58\ub85c \uac70\uafb8\ub85c \ub41c \uc904\uc744 \uc54c\uc544\ubcf4\uace0, \uadf8\ub7f0 \uc904\uc774 \uc774\uc5b4\uc9c4 \uad6c\uac04\uc744 \ubc14\ub85c \ub3cc\ub9bc
+  function revFlag(l) {
+    if (hanOnly(l) < 4) return 0;
+    var r = (/^[\u3002\uff01\uff1f!?\u2026\u300d\u300f\u201d\u2019\uff09)\uff0c\u3001\uff1b\uff1a\uff5e~]/.test(l) ? 1 : 0) + (/[\u300c\u300e\u201c\u2018\uff08(]$/.test(l) ? 1 : 0), n = (/[\u3002\uff01\uff1f!?\u2026\u300d\u300f\u201d\u2019\uff09)\uff5e~]$/.test(l) ? 1 : 0) + (/^[\u300c\u300e\u201c\u2018\uff08(]/.test(l) ? 1 : 0);
+    return r > n ? 1 : n > r ? -1 : 0;
+  }
+  function unreverse(L, keepOrder) {
+    var f = L.map(revFlag), out = L.slice(), i = 0;
+    while (i < L.length) {
+      if (f[i] !== 1) { i++; continue; }
+      var a = i, b = i, pos = 0;
+      for (var j = i; j < L.length && f[j] !== -1; j++) if (f[j] === 1) { b = j; pos++; }
+      if (pos >= 3) { // \ud55c\ub450 \uc904\uc740 \uc6b0\uc5f0\uc77c \uc218 \uc788\uc5b4\uc11c \uc138 \uc904 \ub118\uac8c \uc774\uc5b4\uc9c8 \ub54c\ub9cc
+        var seg = L.slice(a, b + 1).map(function (x) { return Array.from(x).reverse().join(''); });
+        if (!keepOrder) seg.reverse(); // \ud654\uba74\uc5d0 \uadf8\ub824\uc9c4 \uc704\uce58\ub85c \ubb38\ub2e8 \uc21c\uc11c\ub97c \uc774\ubbf8 \ubc14\ub85c\uc7a1\uc558\uc73c\uba74 \uae00\uc790\ub9cc
+        for (var k = 0; k < seg.length; k++) out[a + k] = seg[k];
+      }
+      i = b + 1;
+    }
+    return out;
+  }
   function lines(el) {
+    var L = lines0(el); return unreverse(L, L.vo);
+  }
+  function lines0(el) {
     visualOrder(el);
     // \uc2e4\uc81c \ud654\uba74\uc5d0\uc11c \uc228\uaca8\uc9c4 \uc694\uc18c\ub294 \ube7c\uace0 \ubcf5\uc0ac (\uc0ac\uc774\ud2b8\uac00 \ub07c\uc6cc \ub123\uc740 \uac00\uc9dc \uae00\uc790 \ubc29\uc9c0)
     var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [];
@@ -164,9 +189,10 @@
     c.querySelectorAll('script,style,a,button,ins,iframe,noscript,h1').forEach(function (x) { x.remove(); });
     c.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
     c.querySelectorAll('p,div').forEach(function (x) { x.append('\n'); });
-    return c.textContent.split(/\n+/).map(function (s) {
+    var out = c.textContent.split(/\n+/).map(function (s) {
       return enAdCut(s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/^[\s\u3000\u00a0]+|[\s\u3000\u00a0]+$/g, ''));
     }).filter(function (s) { return /[^\s\p{P}\p{S}]/u.test(s) && !adLine(s); });
+    out.vo = ord.length > 3; return out;
   }
   // \uc0ac\uc774\ud2b8\uac00 \uc81c\ubaa9\uc744 \ub2a6\uac8c \ucc44\uc6b0\ub294 \ub3d9\uc548 \ubcf4\uc774\ub294 '\ubd88\ub7ec\uc624\ub294 \uc911' \ubb38\uad6c (\uc81c\ubaa9\uc73c\ub85c \uc4f0\uba74 \uc548 \ub428)
   var LOADT = /^[\s(\uff08\[]*(\u8f09\u5165\u4e2d|\u8f7d\u5165\u4e2d|\u52a0\u8f09\u4e2d|\u52a0\u8f7d\u4e2d|\u8b80\u53d6\u4e2d|\u8bfb\u53d6\u4e2d|\u6b63\u5728\u52a0\u8f09|\u6b63\u5728\u52a0\u8f7d|loading|\ub85c\ub529\s*\uc911|\ubd88\ub7ec\uc624\ub294\s*\uc911|\uc77d\uc5b4\s*\uc624\ub294\s*\uc911)[\s.\u2026\u3002\uff0e\u00b7!\uff01)\uff09\]]*$/i;

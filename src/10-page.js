@@ -75,7 +75,32 @@
       rs.slice().sort(function (a, b) { return a.t - b.t || a.l - b.l; }).forEach(function (r, n) { r.k.setAttribute('data-nvo', n); });
     } catch (e) { }
   }
+  // 글자를 거꾸로 적어 두고 CSS로 바로 보이게 하는 복사 방지(oop.tw 등): 화 뒷부분이 문단마다 글자 순서도, 문단 순서도 거꾸로 들어 있음.
+  // 그대로 보내면 모델이 뜻 모를 글을 받아 이야기를 지어냄. 문장부호 위치로 거꾸로 된 줄을 알아보고, 그런 줄이 이어진 구간을 바로 돌림
+  function revFlag(l) {
+    if (hanOnly(l) < 4) return 0;
+    var r = (/^[。！？!?…」』”’）)，、；：～~]/.test(l) ? 1 : 0) + (/[「『“‘（(]$/.test(l) ? 1 : 0), n = (/[。！？!?…」』”’）)～~]$/.test(l) ? 1 : 0) + (/^[「『“‘（(]/.test(l) ? 1 : 0);
+    return r > n ? 1 : n > r ? -1 : 0;
+  }
+  function unreverse(L, keepOrder) {
+    var f = L.map(revFlag), out = L.slice(), i = 0;
+    while (i < L.length) {
+      if (f[i] !== 1) { i++; continue; }
+      var a = i, b = i, pos = 0;
+      for (var j = i; j < L.length && f[j] !== -1; j++) if (f[j] === 1) { b = j; pos++; }
+      if (pos >= 3) { // 한두 줄은 우연일 수 있어서 세 줄 넘게 이어질 때만
+        var seg = L.slice(a, b + 1).map(function (x) { return Array.from(x).reverse().join(''); });
+        if (!keepOrder) seg.reverse(); // 화면에 그려진 위치로 문단 순서를 이미 바로잡았으면 글자만
+        for (var k = 0; k < seg.length; k++) out[a + k] = seg[k];
+      }
+      i = b + 1;
+    }
+    return out;
+  }
   function lines(el) {
+    var L = lines0(el); return unreverse(L, L.vo);
+  }
+  function lines0(el) {
     visualOrder(el);
     // 실제 화면에서 숨겨진 요소는 빼고 복사 (사이트가 끼워 넣은 가짜 글자 방지)
     var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [];
@@ -93,9 +118,10 @@
     c.querySelectorAll('script,style,a,button,ins,iframe,noscript,h1').forEach(function (x) { x.remove(); });
     c.querySelectorAll('br').forEach(function (x) { x.replaceWith('\n'); });
     c.querySelectorAll('p,div').forEach(function (x) { x.append('\n'); });
-    return c.textContent.split(/\n+/).map(function (s) {
+    var out = c.textContent.split(/\n+/).map(function (s) {
       return enAdCut(s.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/^[\s　 ]+|[\s　 ]+$/g, ''));
     }).filter(function (s) { return /[^\s\p{P}\p{S}]/u.test(s) && !adLine(s); });
+    out.vo = ord.length > 3; return out;
   }
   // 사이트가 제목을 늦게 채우는 동안 보이는 '불러오는 중' 문구 (제목으로 쓰면 안 됨)
   var LOADT = /^[\s(（\[]*(載入中|载入中|加載中|加载中|讀取中|读取中|正在加載|正在加载|loading|로딩\s*중|불러오는\s*중|읽어\s*오는\s*중)[\s.…。．·!！)）\]]*$/i;
