@@ -66,31 +66,29 @@
     for (var z = 0; z < m; z++) if (!out[z]) out[z] = [0, 0];
     return out;
   }
-  function pickSrc(lines, sib, p) {
+  // 번역 문단 p에 맞는 원문 줄 범위 {a, b} (b는 포함하지 않음). 줄 수가 같으면 순서대로, 다르면 길이로 맞춤
+  function locate(lines, sib, p) {
     var j = sib.indexOf(p); if (j < 0) j = 0;
-    if (lines.length === sib.length) return lines[j];
-    var al = alignSrc(lines, sib.map(function (x) { return x.textContent; })), a = al[j];
-    if (a[1] > a[0]) return lines.slice(a[0], a[1]).join('\n');
-    // 원문에 짝이 없는 문단: 앞뒤 문단의 원문 사이 줄
-    for (var d = 1; d < sib.length; d++) {
-      var b = al[j - d], c = al[j + d];
-      if (b && b[1] > b[0]) return lines[Math.min(lines.length - 1, b[1])];
-      if (c && c[1] > c[0]) return lines[Math.max(0, c[0] - 1)];
+    if (lines.length === sib.length) return { a: j, b: j + 1 };
+    var al = alignSrc(lines, sib.map(function (x) { return x.textContent; })), r = al[j];
+    if (r[1] > r[0]) return { a: r[0], b: r[1] };
+    for (var d = 1; d < sib.length; d++) { // 원문에 짝이 없는 문단: 앞뒤 문단의 원문 사이 줄
+      var x = al[j - d], y = al[j + d];
+      if (x && x[1] > x[0]) { var i1 = Math.min(lines.length - 1, x[1]); return { a: i1, b: i1 + 1 }; }
+      if (y && y[1] > y[0]) { var i2 = Math.max(0, y[0] - 1); return { a: i2, b: i2 + 1 }; }
     }
-    return lines[0];
+    return { a: 0, b: 1 };
+  }
+  // 원문 줄과 맞출 번역 문단들: 화가 다 끝났으면 화 전체로 (저장할 때와 지금 덩어리 나누는 방식이 달라졌어도 맞게), 번역 중이면 같은 덩어리 안에서
+  function srcSet(it, p, all) {
+    if (!it.done && p._grp >= 0 && it.chunks && it.chunks[p._grp] && it.chunks[p._grp].length)
+      return { lines: it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); }), sib: [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; }) };
+    return all && all.length ? { lines: all, sib: [].slice.call(it.sec.querySelectorAll('p.tr')) } : null;
   }
   async function getSrc(it, p) {
-    var lines, sib;
-    if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
-      lines = it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); });
-      sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
-    }
-    if (!lines || !lines.length) {
-      lines = await srcLinesOf(it);
-      sib = [].slice.call(it.sec.querySelectorAll('p.tr'));
-    }
-    if (!lines || !lines.length) return null;
-    return pickSrc(lines, sib, p);
+    var S = srcSet(it, p, await srcLinesOf(it)); if (!S) return null;
+    var r = locate(S.lines, S.sib, p);
+    return S.lines.slice(r.a, r.b).join('\n');
   }
   async function openSrc(p) {
     var it = itemOf(p); if (!it) return;
@@ -206,11 +204,14 @@
       catch (e) { toast('다시 번역하지 못했어요: ' + e.message.slice(0, 60)); }
       p.classList.remove('busy'); return;
     }
-    var srcLines = (p._grp >= 0 && it.chunks && it.chunks[p._grp]) || it.ch.lines;
-    var C = cfg() || {};
-    var sys = '너는 ' + (langOf(srcLines.join(' ')) === 'en' ? '영어' : '중국어') + ' 웹소설 번역 교정가다. 주어진 원문 일부와 한국어 번역 문단 하나를 보고, 그 문단에 해당하는 원문 부분을 찾아 더 정확하고 자연스러운 한국어 소설 문체로 다시 번역한다. 다시 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
-      (glossText(C, srcLines.join('\n')) ? '\n\n다음 용어집을 반드시 따른다:\n' + glossText(C, srcLines.join('\n')) : '') + (namesText(it.ch.id) ? '\n\n인물 이름 표기(반드시 이대로):\n' + namesText(it.ch.id) : '');
-    var prompt = '[원문]\n' + srcLines.join('\n') + '\n\n[현재 번역 문단]\n' + p.textContent;
+    var S = srcSet(it, p, await srcLinesOf(it));
+    if (!S) { toast('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요'); return; }
+    var r = locate(S.lines, S.sib, p), cur = S.lines.slice(r.a, r.b).join('\n'), prev = S.lines[r.a - 1] || '', next = S.lines[r.b] || '';
+    var C = cfg() || {}, win = [prev, cur, next].join('\n');
+    var sys = '너는 ' + (langOf(cur) === 'en' ? '영어' : '중국어') + ' 웹소설 번역가다. [이 문단 원문]만 정확하고 자연스러운 한국어 소설 문체로 번역한다. [앞 원문]과 [뒤 원문]은 흐름을 알려 주려고 준 것이니 번역하지 않는다. [지금 번역]은 고칠 대상일 뿐 내용이 틀렸을 수 있다. 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
+      (glossText(C, win) ? '\n\n다음 용어집을 반드시 따른다:\n' + glossText(C, win) : '') + (namesText(it.ch.id, win) ? '\n\n인물 이름 표기(반드시 이대로):\n' + namesText(it.ch.id, win) : '');
+    var prompt = (prev ? '[앞 원문]\n' + prev + '\n\n' : '') + '[이 문단 원문]\n' + cur + (next ? '\n\n[뒤 원문]\n' + next : '') + '\n\n[지금 번역]\n' + p.textContent;
+    var sibs = [].slice.call(it.sec.querySelectorAll('p.tr')), k = sibs.indexOf(p), near = [sibs[k - 1], sibs[k + 1]].filter(Boolean).map(function (x) { return x.textContent; });
     p.classList.add('busy');
     try {
       var out = '', how = '';
@@ -219,25 +220,23 @@
         if (!out) throw new Error('번역 결과 없음 (거절 문구만 나옴)');
       } catch (e1) { // 막히면(SAFETY 등) 이 문단의 원문만 골라 문장·구절로 쪼개 번역
         if (!blockedErr(e1)) throw e1;
-        var one = srcLineFor(it, p); if (!one) throw new Error('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요');
-        out = (await fixHan(await translateLines([one], 1, 0.7, null, null, { wid: it.ch.id, learn: {} }), it.ch.id, { bud: { n: 2 } })).join(' ').trim(); how = ' (막혀서 잘게 나눠 번역했어요)';
+        out = (await fixHan(await translateLines([cur.replace(/\n+/g, ' ')], 1, 0.7, null, null, { wid: it.ch.id, learn: {} }), it.ch.id, { bud: { n: 2 } })).join(' ').trim(); how = ' (막혀서 잘게 나눠 번역했어요)';
         if (!out) throw new Error('이 문단은 모델이 끝까지 번역을 막았어요');
       }
+      // 원문 위치를 잘못 짚었으면 옆 문단과 같은 번역이 나옴: 똑같은 문단이 두 개 생기지 않게 바꾸지 않음
+      if (near.some(function (t) { return simKo(out, t) > 0.55; })) throw new Error('옆 문단과 같은 내용이 나와서 바꾸지 않았어요');
+      out = (await fixHan([out], it.ch.id, { bud: { n: 1 } }))[0] || out;
       (p._hist = p._hist || []).push(p.textContent);
       setPara(it, p, out); toast('다시 번역했어요' + how);
     } catch (e) { toast('다시 번역하지 못했어요: ' + e.message.slice(0, 60)); }
     p.classList.remove('busy');
   }
-  // 번역 문단 하나에 해당하는 원문 한 줄 (같은 덩어리 안에서 순서로 맞춤, 줄 수가 다르면 비율로 가장 가까운 줄)
-  function srcLineFor(it, p) {
-    var lines, sib;
-    if (p._grp >= 0 && it.chunks && it.chunks[p._grp]) {
-      lines = it.chunks[p._grp].filter(function (l) { return !/^\[제목\]/.test(l); });
-      sib = [].filter.call(it.sec.querySelectorAll('p.tr'), function (x) { return x._grp === p._grp; });
-    }
-    if (!lines || !lines.length) { lines = it.ch.lines || []; sib = [].slice.call(it.sec.querySelectorAll('p.tr')); }
-    if (!lines.length) return null;
-    return pickSrc(lines, sib, p);
+  // 두 한국어 문단이 얼마나 같은지 (글자 두 개씩 묶은 조각이 겹치는 비율, 0~1)
+  function simKo(x, y) {
+    function bg(t) { t = String(t || '').replace(/[\s\p{P}\p{S}]/gu, ''); var m = new Map(); for (var i = 0; i < t.length - 1; i++) { var g = t.substr(i, 2); m.set(g, (m.get(g) || 0) + 1); } return { m: m, n: Math.max(0, t.length - 1) }; }
+    var A = bg(x), B = bg(y), c = 0; if (!A.n || !B.n) return 0;
+    A.m.forEach(function (v, g) { c += Math.min(v, B.m.get(g) || 0); });
+    return 2 * c / (A.n + B.n);
   }
 
   // 인물 이름 교정: 원문의 인명 한자 → 한국 한자음, 번역문에서 잘못 쓴 표기(중국어 발음 등)를 찾아 바꿈 (다시 번역하지 않고 글자만 교체)
