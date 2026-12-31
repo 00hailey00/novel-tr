@@ -18,7 +18,8 @@
   function scrub(l) {
     var t = String(l || '');
     if (WARN.test(t) || refusalSent(t)) t = t.split(/(?<=[.!?。…」"”)\]])\s+/).filter(function (x) { return !WARN.test(x) && !refusalSent(x); }).join(' ').replace(WARN, '');
-    t = t.replace(HANRUN, ' ').replace(/[(（\[]\s*[)）\]]/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?…])/g, '$1').trim();
+    // 섞여 나온 중국어 원문(긴 한자 줄, 문장부호 포함)만 걷어냄. 한국어 문장 속 짧은 한자(덜 번역된 말, 예: '王爺가')는 지우면 뜻이 빠지니 남겨 두고 fixHan에서 고침
+    t = t.replace(HANRUN, function (m) { return hanN(m) >= 6 || /[。！？，、]/.test(m) ? ' ' : m; }).replace(/[(（\[]\s*[)）\]]/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?…])/g, '$1').trim();
     return /[^\s\p{P}\p{S}]/u.test(t) ? t : '';
   }
   function scrubAll(ls) { return ls.map(scrub).filter(Boolean); }
@@ -153,6 +154,42 @@
     if (cur.length) chunks.push(cur);
     return chunks;
   }
+  // 번역에 한자가 덜 번역된 채 남은 줄(예: '왕爺가 …') 고치기.
+  // 1) 용어집과 인물 이름표에 그 한자가 있으면 요청 없이 바로 바꿈
+  // 2) 그래도 남은 줄만 모아 짧은 지시문으로 한 번 더 받음 (그 줄들만 보내서 싸고, 한 덩어리에 한 번뿐). 결과가 이상하면 원래 줄을 씀
+  var HANX = /[\u3400-\u9fff]/g;
+  function hanN(l) { return (String(l || '').match(HANX) || []).length; }
+  function hanMap(wid) {
+    var C = cfg() || {}, m = [];
+    glossSets(C).forEach(function (s) { if (!s || !s.on) return; glossRows(s.t).forEach(function (l) { (glossPairs(l) || []).forEach(function (pr) { if (hanN(pr[0]) && pr[1] && !hanN(pr[1])) m.push([pr[0], pr[1]]); }); }); });
+    var N = wid ? namesOf(wid) : {}; Object.keys(N).forEach(function (k) { if (hanN(k) && N[k]) m.push([k, N[k]]); });
+    return m.sort(function (a, b) { return b[0].length - a[0].length; }); // 긴 말부터 (太皇太后가 太后보다 먼저)
+  }
+  async function fixHan(lines, wid, gl) {
+    var out = lines.slice(), bad = [];
+    var map = null;
+    out.forEach(function (l, i) {
+      if (!hanN(l)) return;
+      map = map || hanMap(wid);
+      map.forEach(function (pr) { if (l.indexOf(pr[0]) >= 0) l = l.split(pr[0]).join(pr[1]); });
+      out[i] = l; if (hanN(l)) bad.push(i);
+    });
+    if (!bad.length || (gl && gl.bud && gl.bud.n <= 2)) return out; // 요청 상한이 거의 찼으면 그대로
+    var part = bad.map(function (i) { return out[i]; }), text = part.join('\n'), C = cfg() || {};
+    var gt = glossText(C, text), nt = wid ? namesText(wid, text) : '';
+    var sys = '중국어 소설을 한국어로 번역한 문장인데, 중국어 한자가 덜 번역된 채 남아 있다. 각 줄에서 한자 부분만 문맥에 맞는 자연스러운 한국어로 바꾼다. ' +
+      '호칭과 관직(예: 王爺→왕야, 小姐→아가씨)도 한국어로 쓰고, 사람 이름은 한국 한자음으로 읽는다. 한자가 아닌 부분은 한 글자도 바꾸지 않는다. 입력과 같은 줄 수, 같은 순서로 고친 문장만 출력하고 설명을 붙이지 않는다.' +
+      (gt ? '\n\n용어집:\n' + gt : '') + (nt ? '\n\n인물 이름:\n' + nt : '');
+    try {
+      var o = String(await callApi(text, 0.2, sys, null, null, null, gl && gl.bud)).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (o.length !== part.length) return out;
+      o.forEach(function (x, k) {
+        var was = part[k], gw = (was.match(/[가-힣]/g) || []).length, gx = (x.match(/[가-힣]/g) || []).length;
+        if (hanN(x) < hanN(was) && gx >= gw * 0.8 && x.length < was.length * 1.6 + 20) out[bad[k]] = x; // 한자가 줄고 나머지는 거의 그대로일 때만
+      });
+    } catch (e) { if (HARDSTOP.test(e.message || '') && !/^LIMIT:/.test(e.message)) throw e; }
+    return out;
+  }
   function chunkHash(chunks) { var s = chunks.map(function (c) { return c.join('\n'); }).join('\u0001'), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return chunks.length + ':' + (h >>> 0).toString(36); }
   function splitTitle(res, title) {
     var t = title;
@@ -206,6 +243,7 @@
         try { r = ctl.keep && ctl.keep[i] ? { lines: ctl.keep[i], title: title } : splitTitle(await translateLines(chunks[i], 0, temp, say, (function (ci) { return function (txt) { if (!ctl.cancel && ctl.onPartial) ctl.onPartial(ci, txt); }; })(i), gl), title); }
         catch (e) { failed = true; throw e; }
         if (ctl.cancel) throw new Error('취소됨');
+        if (!(ctl.keep && ctl.keep[i])) { var fx = await fixHan(r.lines.concat(i === 0 ? [r.title] : []), ch.id, gl); r.lines = fx.slice(0, r.lines.length); if (i === 0) r.title = fx[fx.length - 1]; }
         if (i === 0) title = r.title;
         res[i] = r.lines;
         if (!(ctl.keep && ctl.keep[i] === r.lines)) { pt.p[i] = r.lines; if (i === 0) pt.t = title; try { gset(pk, pt); } catch (e) { } }

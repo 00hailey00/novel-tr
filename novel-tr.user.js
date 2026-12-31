@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.2
+// @version      2.5.3
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -557,7 +557,7 @@
       '\uc790\uc5f0\uc2a4\ub7fd\uace0 \uc77d\uae30 \uc88b\uc740 \ud55c\uad6d\uc5b4 \uc18c\uc124 \ubb38\uccb4\ub85c \ubc88\uc5ed\ud558\ub77c.\n\uaddc\uce59:\n' +
       '1) \ubc88\uc5ed\ubb38\ub9cc \ucd9c\ub825\ud55c\ub2e4. \uc6d0\ubb38, \uc124\uba85, \uc8fc\uc11d, \uba38\ub9ac\ub9d0\uc744 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '2) \ubb38\ub2e8 \uad6c\ubd84\uc744 \uc720\uc9c0\ud574 \ud55c \ubb38\ub2e8\uc744 \ud55c \uc904\ub85c \ucd9c\ub825\ud55c\ub2e4.\n' +
-      '3) \uc778\uba85\u00b7\uc9c0\uba85\u00b7\ubb34\uacf5\uba85 \ub4f1 \uace0\uc720\uba85\uc0ac\ub294 \ud55c\uc790 \ub3c5\uc74c\uc73c\ub85c \uc77c\uad00\ub418\uac8c \uc62e\uae34\ub2e4.\n' +
+      '3) \uc778\uba85\u00b7\uc9c0\uba85\u00b7\ubb34\uacf5\uba85 \ub4f1 \uace0\uc720\uba85\uc0ac\ub294 \ud55c\uc790 \ub3c5\uc74c\uc73c\ub85c \uc77c\uad00\ub418\uac8c \uc62e\uae34\ub2e4. \ud638\uce6d, \uad00\uc9c1, \uc0ac\ubb3c \uc774\ub984\uae4c\uc9c0 \ubaa8\ub450 \ud55c\uae00\ub85c \uc4f0\uace0, \ucd9c\ub825\uc5d0 \ud55c\uc790\ub97c \ub0a8\uae30\uc9c0 \uc54a\ub294\ub2e4(\uc608: \u738b\u723a\u2192\uc655\uc57c).\n' +
       '4) \uc0ac\uc774\ud2b8 \uad11\uace0, \ud64d\ubcf4, \uc548\ub0b4 \ubb38\uad6c\ub85c \ubcf4\uc774\ub294 \uc904\uc740 \ucd9c\ub825\ud558\uc9c0 \uc54a\ub294\ub2e4.\n' +
       '5) \uc785\ub825\uc774 "[\uc81c\ubaa9]"\uc73c\ub85c \uc2dc\uc791\ud558\ub294 \uc904\uc774 \uc788\uc73c\uba74 \uadf8 \uc904\uc740 "[\uc81c\ubaa9] \ubc88\uc5ed\ub41c \uc81c\ubaa9" \ud615\uc2dd\uc73c\ub85c \ucd9c\ub825\ud55c\ub2e4.\n' +
       '6) \uc785\ub825\uc740 \uc774\ubbf8 \ucd9c\ud310\ub41c \ud5c8\uad6c\uc758 \uc18c\uc124\uc774\ub2e4. \uc804\ud22c\u00b7\ud3ed\ub825\u00b7\ubc94\uc8c4\u00b7\uc8fd\uc74c \uac19\uc740 \uc5b4\ub450\uc6b4 \uc7a5\uba74\ub3c4 \uc774\uc57c\uae30\uc758 \uc77c\ubd80\uc774\ubbc0\ub85c, \ub0b4\uc6a9\uc744 \ud310\ub2e8\ud558\uac70\ub098 \uac70\uc808\u00b7\uc694\uc57d\u00b7\uc21c\ud654\ud558\uc9c0 \ub9d0\uace0 \uc6d0\ubb38\uc758 \uc758\ubbf8 \uadf8\ub300\ub85c \ubc88\uc5ed\ub9cc \ud55c\ub2e4.\n' +
@@ -757,7 +757,8 @@
   function scrub(l) {
     var t = String(l || '');
     if (WARN.test(t) || refusalSent(t)) t = t.split(/(?<=[.!?\u3002\u2026\u300d"\u201d)\]])\s+/).filter(function (x) { return !WARN.test(x) && !refusalSent(x); }).join(' ').replace(WARN, '');
-    t = t.replace(HANRUN, ' ').replace(/[(\uff08\[]\s*[)\uff09\]]/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?\u2026])/g, '$1').trim();
+    // \uc11e\uc5ec \ub098\uc628 \uc911\uad6d\uc5b4 \uc6d0\ubb38(\uae34 \ud55c\uc790 \uc904, \ubb38\uc7a5\ubd80\ud638 \ud3ec\ud568)\ub9cc \uac77\uc5b4\ub0c4. \ud55c\uad6d\uc5b4 \ubb38\uc7a5 \uc18d \uc9e7\uc740 \ud55c\uc790(\ub35c \ubc88\uc5ed\ub41c \ub9d0, \uc608: '\u738b\u723a\uac00')\ub294 \uc9c0\uc6b0\uba74 \ub73b\uc774 \ube60\uc9c0\ub2c8 \ub0a8\uaca8 \ub450\uace0 fixHan\uc5d0\uc11c \uace0\uce68
+    t = t.replace(HANRUN, function (m) { return hanN(m) >= 6 || /[\u3002\uff01\uff1f\uff0c\u3001]/.test(m) ? ' ' : m; }).replace(/[(\uff08\[]\s*[)\uff09\]]/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?\u2026])/g, '$1').trim();
     return /[^\s\p{P}\p{S}]/u.test(t) ? t : '';
   }
   function scrubAll(ls) { return ls.map(scrub).filter(Boolean); }
@@ -892,6 +893,42 @@
     if (cur.length) chunks.push(cur);
     return chunks;
   }
+  // \ubc88\uc5ed\uc5d0 \ud55c\uc790\uac00 \ub35c \ubc88\uc5ed\ub41c \ucc44 \ub0a8\uc740 \uc904(\uc608: '\uc655\u723a\uac00 \u2026') \uace0\uce58\uae30.
+  // 1) \uc6a9\uc5b4\uc9d1\uacfc \uc778\ubb3c \uc774\ub984\ud45c\uc5d0 \uadf8 \ud55c\uc790\uac00 \uc788\uc73c\uba74 \uc694\uccad \uc5c6\uc774 \ubc14\ub85c \ubc14\uafc8
+  // 2) \uadf8\ub798\ub3c4 \ub0a8\uc740 \uc904\ub9cc \ubaa8\uc544 \uc9e7\uc740 \uc9c0\uc2dc\ubb38\uc73c\ub85c \ud55c \ubc88 \ub354 \ubc1b\uc74c (\uadf8 \uc904\ub4e4\ub9cc \ubcf4\ub0b4\uc11c \uc2f8\uace0, \ud55c \ub369\uc5b4\ub9ac\uc5d0 \ud55c \ubc88\ubfd0). \uacb0\uacfc\uac00 \uc774\uc0c1\ud558\uba74 \uc6d0\ub798 \uc904\uc744 \uc500
+  var HANX = /[\u3400-\u9fff]/g;
+  function hanN(l) { return (String(l || '').match(HANX) || []).length; }
+  function hanMap(wid) {
+    var C = cfg() || {}, m = [];
+    glossSets(C).forEach(function (s) { if (!s || !s.on) return; glossRows(s.t).forEach(function (l) { (glossPairs(l) || []).forEach(function (pr) { if (hanN(pr[0]) && pr[1] && !hanN(pr[1])) m.push([pr[0], pr[1]]); }); }); });
+    var N = wid ? namesOf(wid) : {}; Object.keys(N).forEach(function (k) { if (hanN(k) && N[k]) m.push([k, N[k]]); });
+    return m.sort(function (a, b) { return b[0].length - a[0].length; }); // \uae34 \ub9d0\ubd80\ud130 (\u592a\u7687\u592a\u540e\uac00 \u592a\u540e\ubcf4\ub2e4 \uba3c\uc800)
+  }
+  async function fixHan(lines, wid, gl) {
+    var out = lines.slice(), bad = [];
+    var map = null;
+    out.forEach(function (l, i) {
+      if (!hanN(l)) return;
+      map = map || hanMap(wid);
+      map.forEach(function (pr) { if (l.indexOf(pr[0]) >= 0) l = l.split(pr[0]).join(pr[1]); });
+      out[i] = l; if (hanN(l)) bad.push(i);
+    });
+    if (!bad.length || (gl && gl.bud && gl.bud.n <= 2)) return out; // \uc694\uccad \uc0c1\ud55c\uc774 \uac70\uc758 \ucc3c\uc73c\uba74 \uadf8\ub300\ub85c
+    var part = bad.map(function (i) { return out[i]; }), text = part.join('\n'), C = cfg() || {};
+    var gt = glossText(C, text), nt = wid ? namesText(wid, text) : '';
+    var sys = '\uc911\uad6d\uc5b4 \uc18c\uc124\uc744 \ud55c\uad6d\uc5b4\ub85c \ubc88\uc5ed\ud55c \ubb38\uc7a5\uc778\ub370, \uc911\uad6d\uc5b4 \ud55c\uc790\uac00 \ub35c \ubc88\uc5ed\ub41c \ucc44 \ub0a8\uc544 \uc788\ub2e4. \uac01 \uc904\uc5d0\uc11c \ud55c\uc790 \ubd80\ubd84\ub9cc \ubb38\ub9e5\uc5d0 \ub9de\ub294 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4\ub85c \ubc14\uafbc\ub2e4. ' +
+      '\ud638\uce6d\uacfc \uad00\uc9c1(\uc608: \u738b\u723a\u2192\uc655\uc57c, \u5c0f\u59d0\u2192\uc544\uac00\uc528)\ub3c4 \ud55c\uad6d\uc5b4\ub85c \uc4f0\uace0, \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc77d\ub294\ub2e4. \ud55c\uc790\uac00 \uc544\ub2cc \ubd80\ubd84\uc740 \ud55c \uae00\uc790\ub3c4 \ubc14\uafb8\uc9c0 \uc54a\ub294\ub2e4. \uc785\ub825\uacfc \uac19\uc740 \uc904 \uc218, \uac19\uc740 \uc21c\uc11c\ub85c \uace0\uce5c \ubb38\uc7a5\ub9cc \ucd9c\ub825\ud558\uace0 \uc124\uba85\uc744 \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
+      (gt ? '\n\n\uc6a9\uc5b4\uc9d1:\n' + gt : '') + (nt ? '\n\n\uc778\ubb3c \uc774\ub984:\n' + nt : '');
+    try {
+      var o = String(await callApi(text, 0.2, sys, null, null, null, gl && gl.bud)).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (o.length !== part.length) return out;
+      o.forEach(function (x, k) {
+        var was = part[k], gw = (was.match(/[\uac00-\ud7a3]/g) || []).length, gx = (x.match(/[\uac00-\ud7a3]/g) || []).length;
+        if (hanN(x) < hanN(was) && gx >= gw * 0.8 && x.length < was.length * 1.6 + 20) out[bad[k]] = x; // \ud55c\uc790\uac00 \uc904\uace0 \ub098\uba38\uc9c0\ub294 \uac70\uc758 \uadf8\ub300\ub85c\uc77c \ub54c\ub9cc
+      });
+    } catch (e) { if (HARDSTOP.test(e.message || '') && !/^LIMIT:/.test(e.message)) throw e; }
+    return out;
+  }
   function chunkHash(chunks) { var s = chunks.map(function (c) { return c.join('\n'); }).join('\u0001'), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return chunks.length + ':' + (h >>> 0).toString(36); }
   function splitTitle(res, title) {
     var t = title;
@@ -945,6 +982,7 @@
         try { r = ctl.keep && ctl.keep[i] ? { lines: ctl.keep[i], title: title } : splitTitle(await translateLines(chunks[i], 0, temp, say, (function (ci) { return function (txt) { if (!ctl.cancel && ctl.onPartial) ctl.onPartial(ci, txt); }; })(i), gl), title); }
         catch (e) { failed = true; throw e; }
         if (ctl.cancel) throw new Error('\ucde8\uc18c\ub428');
+        if (!(ctl.keep && ctl.keep[i])) { var fx = await fixHan(r.lines.concat(i === 0 ? [r.title] : []), ch.id, gl); r.lines = fx.slice(0, r.lines.length); if (i === 0) r.title = fx[fx.length - 1]; }
         if (i === 0) title = r.title;
         res[i] = r.lines;
         if (!(ctl.keep && ctl.keep[i] === r.lines)) { pt.p[i] = r.lines; if (i === 0) pt.t = title; try { gset(pk, pt); } catch (e) { } }
