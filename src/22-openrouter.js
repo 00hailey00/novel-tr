@@ -41,7 +41,14 @@
       var d = c.delta || c.message; if (d && typeof d.content === 'string') out += d.content;
       if (c.finish_reason) fin = c.finish_reason;
     });
-    return { any: any, text: out, finishReason: fin, err: err };
+    return { any: any, text: dropThink(out), finishReason: fin, err: err };
+  }
+  // 일부 업체는 모델이 생각한 과정을 <think>…</think>로 본문에 섞어 보냄: 그 부분은 번역이 아니니 버림 (아직 안 닫혔으면 다 버림)
+  function dropThink(t) {
+    t = String(t || '');
+    var c = t.lastIndexOf('</think>'); if (c >= 0) return t.slice(c + 8).replace(/^\s+/, '');
+    if (/^\s*<think>/.test(t)) return '';
+    return t;
   }
   // bud: 이번 일(한 화 번역 등)에 남은 요청 횟수 { n }. 다 쓰면 더 보내지 않고 멈춤 (끝없이 다시 보내지 않게)
   async function callApi(text, temp, sys, onStatus, model, onDelta, bud) {

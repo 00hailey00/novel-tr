@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.5
+// @version      2.5.6
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -609,7 +609,14 @@
       var d = c.delta || c.message; if (d && typeof d.content === 'string') out += d.content;
       if (c.finish_reason) fin = c.finish_reason;
     });
-    return { any: any, text: out, finishReason: fin, err: err };
+    return { any: any, text: dropThink(out), finishReason: fin, err: err };
+  }
+  // \uc77c\ubd80 \uc5c5\uccb4\ub294 \ubaa8\ub378\uc774 \uc0dd\uac01\ud55c \uacfc\uc815\uc744 <think>\u2026</think>\ub85c \ubcf8\ubb38\uc5d0 \uc11e\uc5b4 \ubcf4\ub0c4: \uadf8 \ubd80\ubd84\uc740 \ubc88\uc5ed\uc774 \uc544\ub2c8\ub2c8 \ubc84\ub9bc (\uc544\uc9c1 \uc548 \ub2eb\ud614\uc73c\uba74 \ub2e4 \ubc84\ub9bc)
+  function dropThink(t) {
+    t = String(t || '');
+    var c = t.lastIndexOf('</think>'); if (c >= 0) return t.slice(c + 8).replace(/^\s+/, '');
+    if (/^\s*<think>/.test(t)) return '';
+    return t;
   }
   // bud: \uc774\ubc88 \uc77c(\ud55c \ud654 \ubc88\uc5ed \ub4f1)\uc5d0 \ub0a8\uc740 \uc694\uccad \ud69f\uc218 { n }. \ub2e4 \uc4f0\uba74 \ub354 \ubcf4\ub0b4\uc9c0 \uc54a\uace0 \uba48\ucda4 (\ub05d\uc5c6\uc774 \ub2e4\uc2dc \ubcf4\ub0b4\uc9c0 \uc54a\uac8c)
   async function callApi(text, temp, sys, onStatus, model, onDelta, bud) {
