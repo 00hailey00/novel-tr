@@ -32,7 +32,7 @@ function patchCtx(ctx) {
     if (installed) return; installed = true;
     await route0(/openrouter\.ai\/api\/v1\/chat\/completions/, r => {
       const j = JSON.parse(r.request().postData()); orSent.push(j);
-      const vj = { systemInstruction: { parts: [{ text: j.messages[0].content }] }, contents: [{ role: 'user', parts: [{ text: j.messages[1].content }] }] };
+      const vj = { systemInstruction: { parts: [{ text: j.messages[0].content }] }, contents: [{ role: 'user', parts: [{ text: (/의 제목을 자연스러운/.test(j.messages[0].content) && !/^\[제목\]/.test(j.messages[1].content) ? '[제목] ' : '') + j.messages[1].content }] }] }; // 제목만 따로 보내는 요청은 예전 모의 서버가 알아보게 [제목]을 붙임
       const dispatch = k => {
         if (k < 0) return r.abort();
         const fake = {

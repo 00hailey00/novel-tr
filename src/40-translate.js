@@ -74,6 +74,12 @@
       if (tooLong(o3)) throw new Error('INVENT: 모델이 번역 대신 원문에 없는 내용을 지어내서 멈췄어요. 설정에서 다른 모델로 바꿔 보세요.'); // 잘게 나눠 다시 해도 소용없어서 바로 멈춤
       out = o3;
     }
+    function extra(o) { var ob = o.filter(function (l) { return !/^\[(제목|인명)\]/.test(l); }); return body.length && ob.length > Math.ceil(body.length * 1.25) + 2 ? ob : null; } // 한 문단에 한 줄이라 줄이 이만큼 늘면 지어 붙인 것
+    if (extra(out)) {
+      say && say('원문에 없는 줄이 섞여 다시 요청하는 중');
+      var o4 = await run(0, sysPrompt(cfg() || {}, wid, ls.join('\n')) + '\n\n중요: 지난 응답은 번역 앞에 원문에 없는 이야기를 지어 붙였다. 입력된 ' + body.length + '줄만 같은 순서로 번역해 ' + body.length + '줄 안팎으로 출력하라. 이야기를 지어내거나 이어 쓰지 않는다.');
+      var x4 = extra(o4); out = x4 ? x4.slice(-body.length) : o4; // 그래도 줄이 넘치면: 지어낸 글은 앞에 붙으니 끝의 줄들이 번역
+    }
     if (badOutput(out, ls)) {
       say && say('번역이 이상하게 나와 다시 요청하는 중');
       var C = cfg() || {};
@@ -160,11 +166,11 @@
   // 번역 지시문(600자 남짓)이 요청마다 붙어서, 덩어리가 작으면 입력의 절반 가까이가 지시문 → 2000자 안팎으로 크게.
   // 첫 덩어리만 반 크기: 화를 열었을 때 첫 화면이 빨리 뜨게
   function makeChunks(ch) {
-    var src = ['[제목] ' + ch.title].concat(ch.lines), chunks = [], cur = [], n = 0;
+    // 제목은 본문과 따로 번역함: 첫 줄에 '[제목] …'을 붙여 보내면 모델(딥시크 등)이 제목을 보고 이야기를 지어낸 뒤에 번역을 붙이기도 해서
+    var src = ch.lines.slice(), chunks = [], cur = [], n = 0;
     var MAXC = langOf(ch.lines.slice(0, 40).join(' ')) === 'en' ? 6000 : 2000; // 영어는 같은 내용이 글자 수로 3배쯤
     src.forEach(function (l) {
-      // 제목 줄만 따로 한 덩어리가 되지 않게 (첫 문단이 길면 예전엔 제목만 보내져서, 모델이 제목을 보고 이야기를 지어냄)
-      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length && !(chunks.length === 0 && cur.length === 1)) { chunks.push(cur); cur = []; n = 0; }
+      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length) { chunks.push(cur); cur = []; n = 0; }
       cur.push(l); n += l.length + 1;
     });
     if (cur.length) chunks.push(cur);
@@ -261,6 +267,12 @@
     ctl.keep = ctl.keep || {};
     Object.keys(pt.p).forEach(function (i) { if (!ctl.keep[i]) ctl.keep[i] = pt.p[i]; });
     if (pt.t && !ctl.title) title = pt.t;
+    // 제목 번역: 짧은 지시문으로 따로 (첫 덩어리를 받은 뒤 한 번). 실패하면 원래 제목
+    var titleP = null;
+    function getTitle() { return titleP || (titleP = (pt.t || ctl.title) ? Promise.resolve(title) : callApi(ch.title, 0.2, titleSys(cfg(), ch.id, ch.title), null, null, null, gl.bud).then(function (o) {
+      var t1 = scrubAll(String(o).split(/\n+/))[0] || ''; t1 = t1.replace(/^\[제목\]\s*/, '').trim();
+      return t1 && !badTitle(t1) && t1.length < ch.title.length * 4 + 30 ? t1 : ch.title;
+    }, function (e) { if (HARDSTOP.test(e.message || '') && !/^LIMIT:/.test(e.message)) throw e; return ch.title; })); }
     // 처음 쓰는 모델(또는 설정)이면 첫 덩어리만 먼저 보내 봄: 데이터 정책에 맞는 업체가 없거나 추론을 끌 수 없는 모델일 때
     // 덩어리 네 개를 한꺼번에 보내 모두 헛돌지 않게
     var C1 = cfg() || {}, m1 = String(C1.m || '').trim(), gate = (C1.okm || {})[m1 + '|' + ((C1.rlv || {})[m1] || 0)] ? 0 : 1;
@@ -273,6 +285,7 @@
         try { r = ctl.keep && ctl.keep[i] ? { lines: ctl.keep[i], title: title } : splitTitle(await translateLines(chunks[i], 0, temp, say, (function (ci) { return function (txt) { if (!ctl.cancel && ctl.onPartial) ctl.onPartial(ci, txt); }; })(i), gl), title); }
         catch (e) { failed = true; throw e; }
         if (ctl.cancel) throw new Error('취소됨');
+        if (i === 0) { try { r.title = await getTitle(); } catch (e) { failed = true; throw e; } }
         if (!(ctl.keep && ctl.keep[i])) { var fx = await fixHan(r.lines.concat(i === 0 ? [r.title] : []), ch.id, gl); r.lines = fx.slice(0, r.lines.length); if (i === 0) r.title = fx[fx.length - 1]; }
         if (i === 0) title = r.title;
         res[i] = r.lines;

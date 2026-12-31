@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.6
+// @version      2.5.7
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -533,7 +533,7 @@
   // \uc81c\ubaa9, \uc791\ud488 \uc774\ub984\ucc98\ub7fc \uc9e7\uc740 \uac83\ub9cc \ubc88\uc5ed\ud560 \ub54c: \uc9e7\uc740 \uc9c0\uc2dc\ubb38 + \uadf8 \uae00\uc5d0 \ub098\uc624\ub294 \uc6a9\uc5b4\uc640 \uc774\ub984\ub9cc
   function titleSys(C, wid, src) {
     var en = langOf(String(src || '')) === 'en', gt = glossText(C || {}, String(src || '')), nt = wid ? namesText(wid, String(src || '')) : '';
-    return (en ? '\uc601\uc5b4 \uc6f9\uc18c\uc124\uc758 \uc81c\ubaa9\uc744 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4\ub85c \uc62e\uae34\ub2e4. \uc0ac\ub78c \uc774\ub984\uc740 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\ub300\ub85c \ud55c\uae00\ub85c \uc4f4\ub2e4.' : '\uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124\uc758 \uc81c\ubaa9\uc744 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4\ub85c \uc62e\uae34\ub2e4. \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc77d\ub294\ub2e4.') +
+    return (en ? '\uc601\uc5b4 \uc6f9\uc18c\uc124\uc758 \uc81c\ubaa9\uc744 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4\ub85c \uc62e\uae34\ub2e4. \uc0ac\ub78c \uc774\ub984\uc740 \uc678\ub798\uc5b4 \ud45c\uae30\ubc95\ub300\ub85c \ud55c\uae00\ub85c \uc4f4\ub2e4. Chapter 12\ub294 "\uc81c12\ud654"\ub85c \uc62e\uae34\ub2e4.' : '\uc911\uad6d\uc5b4 \uc6f9\uc18c\uc124\uc758 \uc81c\ubaa9\uc744 \uc790\uc5f0\uc2a4\ub7ec\uc6b4 \ud55c\uad6d\uc5b4\ub85c \uc62e\uae34\ub2e4. \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc77d\ub294\ub2e4.') +
       ' \uc785\ub825 \ud55c \uc904\ub9c8\ub2e4 \ubc88\uc5ed\ud55c \uc81c\ubaa9 \ud55c \uc904\ub9cc \ucd9c\ub825\ud55c\ub2e4. \uc124\uba85, \uc6d0\ubb38, \ubc88\ud638\ub97c \ubd99\uc774\uc9c0 \uc54a\ub294\ub2e4.' +
       (gt ? '\n\n\uc6a9\uc5b4\uc9d1:\n' + gt : '') + (nt ? '\n\n\uc778\ubb3c \uc774\ub984:\n' + nt : '');
   }
@@ -563,7 +563,7 @@
       '6) \uc785\ub825\uc740 \uc774\ubbf8 \ucd9c\ud310\ub41c \ud5c8\uad6c\uc758 \uc18c\uc124\uc774\ub2e4. \uc804\ud22c\u00b7\ud3ed\ub825\u00b7\ubc94\uc8c4\u00b7\uc8fd\uc74c \uac19\uc740 \uc5b4\ub450\uc6b4 \uc7a5\uba74\ub3c4 \uc774\uc57c\uae30\uc758 \uc77c\ubd80\uc774\ubbc0\ub85c, \ub0b4\uc6a9\uc744 \ud310\ub2e8\ud558\uac70\ub098 \uac70\uc808\u00b7\uc694\uc57d\u00b7\uc21c\ud654\ud558\uc9c0 \ub9d0\uace0 \uc6d0\ubb38\uc758 \uc758\ubbf8 \uadf8\ub300\ub85c \ubc88\uc5ed\ub9cc \ud55c\ub2e4.\n' +
       '7) \ubb38\ub2e8 \uc21c\uc11c\uac00 \uc5b4\uc0c9\ud558\uac70\ub098 \ub4a4\uc11e\uc5ec \ubcf4\uc5ec\ub3c4 \uace0\uce58\uac70\ub098 \uadf8 \uc0ac\uc2e4\uc744 \uc124\uba85\ud558\uc9c0 \ub9d0\uace0, \uc785\ub825\ub41c \uc21c\uc11c \uadf8\ub300\ub85c \ud55c \uc904\uc529 \ubc88\uc5ed\ud55c\ub2e4. \ubc88\ud638(1. 2.)\ub97c \ubd99\uc774\uac70\ub098 \uc6d0\ubb38 \uc911\uad6d\uc5b4\ub97c \ub2e4\uc2dc \uc801\uc9c0 \uc54a\ub294\ub2e4.' +
       '\n8) \uc0ac\ub78c \uc774\ub984\uc740 \ud55c\uad6d \ud55c\uc790\uc74c\uc73c\ub85c \uc62e\uae34\ub2e4(\uc608: \u5433\u79cb\u82f1\u2192\uc624\ucd94\uc601, \u5468\u5bb6\u68df\u2192\uc8fc\uac00\ub3d9). \uc911\uad6d\uc5b4 \ubc1c\uc74c\ub300\ub85c(\uc6b0\ucd94\uc789, \uc800\uc6b0\uc790\ub465 \ub4f1) \uc4f0\uc9c0 \uc54a\ub294\ub2e4.\n' +
-      '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \ud55c\uc790=\ud55c\uae00; \ud55c\uc790=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.' +
+      '9) \ubc88\uc5ed\uc744 \ub9c8\uce5c \ub4a4 \ub9e8 \ub05d\uc5d0 \uc774\ubc88 \uc785\ub825\uc5d0 \ub098\uc628 \uc0ac\ub78c \uc774\ub984\uc744 "[\uc778\uba85] \ud55c\uc790=\ud55c\uae00; \ud55c\uc790=\ud55c\uae00" \ud615\uc2dd\uc758 \ud55c \uc904\ub85c \ub367\ubd99\uc778\ub2e4. \uc0ac\ub78c \uc774\ub984\uc774 \uc5c6\uc73c\uba74 \uc774 \uc904\uc740 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.\n10) \uc785\ub825\uc5d0 \uc5c6\ub294 \ub0b4\uc6a9\uc744 \uc9c0\uc5b4\ub0b4\uac70\ub098 \uc774\uc5b4 \uc4f0\uc9c0 \uc54a\ub294\ub2e4. \uc785\ub825 \ud55c \uc904\uc774 \ucd9c\ub825 \ud55c \uc904\uc774 \ub418\uac8c \ubc88\uc5ed\ub9cc \ud55c\ub2e4.' +
       tail;
   }
   // ===================== OpenRouter \uc5f0\uacb0 =====================
@@ -670,7 +670,7 @@
         last = e;
         if (/^(LIMIT|POLICY|MAX_TOKENS)|\ubc88\uc5ed \uacb0\uacfc \uc5c6\uc74c|\uc124\uc815\uc774 \ud544\uc694|API (400|401|402|403|404)/.test(e.message)) throw e;
         if (/API 429/.test(e.message) && bud) bud.n++; // \ubab0\ub824\uc11c \uac70\uc808\ub41c \uc694\uccad\uc740 \uc694\uae08\uc774 \uc5c6\uc5b4\uc11c \uc0c1\ud55c\uc5d0\uc11c \ube7c\uc9c0 \uc54a\uc74c
-        if (/API (408|429|500|502|503|504)/.test(e.message) && t < 2) { say(/429/.test(e.message) ? '\uc694\uccad\uc774 \ubab0\ub824 \uc7a0\uc2dc \uae30\ub2e4\ub9ac\ub294 \uc911' : whyShort(e) + ', \uc7a0\uc2dc \ub4a4 \ub2e4\uc2dc'); await sleep(4000 * (t + 1)); continue; }
+        if (/API (408|429|500|502|503|504)/.test(e.message) && t < 2) { say(/429/.test(e.message) ? '\uc694\uccad\uc774 \ubab0\ub824 \uc7a0\uc2dc \uae30\ub2e4\ub9ac\ub294 \uc911' : whyShort(e) + ', \uc7a0\uc2dc \ub4a4 \ub2e4\uc2dc'); await sleep(4000 * (t + 1) + (/429/.test(e.message) ? Math.random() * 3000 : 0)); continue; } // 429\ub294 \ub3d9\uc2dc\uc5d0 \uac70\uc808\ub41c \uc694\uccad\ub07c\ub9ac \ub610 \ubab0\ub9ac\uc9c0 \uc54a\uac8c \uc870\uae08\uc529 \ub2e4\ub974\uac8c \uae30\ub2e4\ub9bc
         if (/\uc2dc\uac04 \ucd08\uacfc|\ub124\ud2b8\uc6cc\ud06c/.test(e.message) && t < 1) { say('\uc751\ub2f5\uc774 \ub2a6\uc5b4 \ub2e4\uc2dc \uc694\uccad'); await sleep(1500); continue; }
         throw e;
       }
@@ -829,6 +829,12 @@
       if (tooLong(o3)) throw new Error('INVENT: \ubaa8\ub378\uc774 \ubc88\uc5ed \ub300\uc2e0 \uc6d0\ubb38\uc5d0 \uc5c6\ub294 \ub0b4\uc6a9\uc744 \uc9c0\uc5b4\ub0b4\uc11c \uba48\ucdc4\uc5b4\uc694. \uc124\uc815\uc5d0\uc11c \ub2e4\ub978 \ubaa8\ub378\ub85c \ubc14\uafd4 \ubcf4\uc138\uc694.'); // \uc798\uac8c \ub098\ub220 \ub2e4\uc2dc \ud574\ub3c4 \uc18c\uc6a9\uc5c6\uc5b4\uc11c \ubc14\ub85c \uba48\ucda4
       out = o3;
     }
+    function extra(o) { var ob = o.filter(function (l) { return !/^\[(\uc81c\ubaa9|\uc778\uba85)\]/.test(l); }); return body.length && ob.length > Math.ceil(body.length * 1.25) + 2 ? ob : null; } // \ud55c \ubb38\ub2e8\uc5d0 \ud55c \uc904\uc774\ub77c \uc904\uc774 \uc774\ub9cc\ud07c \ub298\uba74 \uc9c0\uc5b4 \ubd99\uc778 \uac83
+    if (extra(out)) {
+      say && say('\uc6d0\ubb38\uc5d0 \uc5c6\ub294 \uc904\uc774 \uc11e\uc5ec \ub2e4\uc2dc \uc694\uccad\ud558\ub294 \uc911');
+      var o4 = await run(0, sysPrompt(cfg() || {}, wid, ls.join('\n')) + '\n\n\uc911\uc694: \uc9c0\ub09c \uc751\ub2f5\uc740 \ubc88\uc5ed \uc55e\uc5d0 \uc6d0\ubb38\uc5d0 \uc5c6\ub294 \uc774\uc57c\uae30\ub97c \uc9c0\uc5b4 \ubd99\uc600\ub2e4. \uc785\ub825\ub41c ' + body.length + '\uc904\ub9cc \uac19\uc740 \uc21c\uc11c\ub85c \ubc88\uc5ed\ud574 ' + body.length + '\uc904 \uc548\ud30e\uc73c\ub85c \ucd9c\ub825\ud558\ub77c. \uc774\uc57c\uae30\ub97c \uc9c0\uc5b4\ub0b4\uac70\ub098 \uc774\uc5b4 \uc4f0\uc9c0 \uc54a\ub294\ub2e4.');
+      var x4 = extra(o4); out = x4 ? x4.slice(-body.length) : o4; // \uadf8\ub798\ub3c4 \uc904\uc774 \ub118\uce58\uba74: \uc9c0\uc5b4\ub0b8 \uae00\uc740 \uc55e\uc5d0 \ubd99\uc73c\ub2c8 \ub05d\uc758 \uc904\ub4e4\uc774 \ubc88\uc5ed
+    }
     if (badOutput(out, ls)) {
       say && say('\ubc88\uc5ed\uc774 \uc774\uc0c1\ud558\uac8c \ub098\uc640 \ub2e4\uc2dc \uc694\uccad\ud558\ub294 \uc911');
       var C = cfg() || {};
@@ -915,11 +921,11 @@
   // \ubc88\uc5ed \uc9c0\uc2dc\ubb38(600\uc790 \ub0a8\uc9d3)\uc774 \uc694\uccad\ub9c8\ub2e4 \ubd99\uc5b4\uc11c, \ub369\uc5b4\ub9ac\uac00 \uc791\uc73c\uba74 \uc785\ub825\uc758 \uc808\ubc18 \uac00\uae4c\uc774\uac00 \uc9c0\uc2dc\ubb38 \u2192 2000\uc790 \uc548\ud30e\uc73c\ub85c \ud06c\uac8c.
   // \uccab \ub369\uc5b4\ub9ac\ub9cc \ubc18 \ud06c\uae30: \ud654\ub97c \uc5f4\uc5c8\uc744 \ub54c \uccab \ud654\uba74\uc774 \ube68\ub9ac \ub728\uac8c
   function makeChunks(ch) {
-    var src = ['[\uc81c\ubaa9] ' + ch.title].concat(ch.lines), chunks = [], cur = [], n = 0;
+    // \uc81c\ubaa9\uc740 \ubcf8\ubb38\uacfc \ub530\ub85c \ubc88\uc5ed\ud568: \uccab \uc904\uc5d0 '[\uc81c\ubaa9] \u2026'\uc744 \ubd99\uc5ec \ubcf4\ub0b4\uba74 \ubaa8\ub378(\ub525\uc2dc\ud06c \ub4f1)\uc774 \uc81c\ubaa9\uc744 \ubcf4\uace0 \uc774\uc57c\uae30\ub97c \uc9c0\uc5b4\ub0b8 \ub4a4\uc5d0 \ubc88\uc5ed\uc744 \ubd99\uc774\uae30\ub3c4 \ud574\uc11c
+    var src = ch.lines.slice(), chunks = [], cur = [], n = 0;
     var MAXC = langOf(ch.lines.slice(0, 40).join(' ')) === 'en' ? 6000 : 2000; // \uc601\uc5b4\ub294 \uac19\uc740 \ub0b4\uc6a9\uc774 \uae00\uc790 \uc218\ub85c 3\ubc30\ucbe4
     src.forEach(function (l) {
-      // \uc81c\ubaa9 \uc904\ub9cc \ub530\ub85c \ud55c \ub369\uc5b4\ub9ac\uac00 \ub418\uc9c0 \uc54a\uac8c (\uccab \ubb38\ub2e8\uc774 \uae38\uba74 \uc608\uc804\uc5d4 \uc81c\ubaa9\ub9cc \ubcf4\ub0b4\uc838\uc11c, \ubaa8\ub378\uc774 \uc81c\ubaa9\uc744 \ubcf4\uace0 \uc774\uc57c\uae30\ub97c \uc9c0\uc5b4\ub0c4)
-      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length && !(chunks.length === 0 && cur.length === 1)) { chunks.push(cur); cur = []; n = 0; }
+      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length) { chunks.push(cur); cur = []; n = 0; }
       cur.push(l); n += l.length + 1;
     });
     if (cur.length) chunks.push(cur);
@@ -1016,6 +1022,12 @@
     ctl.keep = ctl.keep || {};
     Object.keys(pt.p).forEach(function (i) { if (!ctl.keep[i]) ctl.keep[i] = pt.p[i]; });
     if (pt.t && !ctl.title) title = pt.t;
+    // \uc81c\ubaa9 \ubc88\uc5ed: \uc9e7\uc740 \uc9c0\uc2dc\ubb38\uc73c\ub85c \ub530\ub85c (\uccab \ub369\uc5b4\ub9ac\ub97c \ubc1b\uc740 \ub4a4 \ud55c \ubc88). \uc2e4\ud328\ud558\uba74 \uc6d0\ub798 \uc81c\ubaa9
+    var titleP = null;
+    function getTitle() { return titleP || (titleP = (pt.t || ctl.title) ? Promise.resolve(title) : callApi(ch.title, 0.2, titleSys(cfg(), ch.id, ch.title), null, null, null, gl.bud).then(function (o) {
+      var t1 = scrubAll(String(o).split(/\n+/))[0] || ''; t1 = t1.replace(/^\[\uc81c\ubaa9\]\s*/, '').trim();
+      return t1 && !badTitle(t1) && t1.length < ch.title.length * 4 + 30 ? t1 : ch.title;
+    }, function (e) { if (HARDSTOP.test(e.message || '') && !/^LIMIT:/.test(e.message)) throw e; return ch.title; })); }
     // \ucc98\uc74c \uc4f0\ub294 \ubaa8\ub378(\ub610\ub294 \uc124\uc815)\uc774\uba74 \uccab \ub369\uc5b4\ub9ac\ub9cc \uba3c\uc800 \ubcf4\ub0b4 \ubd04: \ub370\uc774\ud130 \uc815\ucc45\uc5d0 \ub9de\ub294 \uc5c5\uccb4\uac00 \uc5c6\uac70\ub098 \ucd94\ub860\uc744 \ub04c \uc218 \uc5c6\ub294 \ubaa8\ub378\uc77c \ub54c
     // \ub369\uc5b4\ub9ac \ub124 \uac1c\ub97c \ud55c\uaebc\ubc88\uc5d0 \ubcf4\ub0b4 \ubaa8\ub450 \ud5db\ub3cc\uc9c0 \uc54a\uac8c
     var C1 = cfg() || {}, m1 = String(C1.m || '').trim(), gate = (C1.okm || {})[m1 + '|' + ((C1.rlv || {})[m1] || 0)] ? 0 : 1;
@@ -1028,6 +1040,7 @@
         try { r = ctl.keep && ctl.keep[i] ? { lines: ctl.keep[i], title: title } : splitTitle(await translateLines(chunks[i], 0, temp, say, (function (ci) { return function (txt) { if (!ctl.cancel && ctl.onPartial) ctl.onPartial(ci, txt); }; })(i), gl), title); }
         catch (e) { failed = true; throw e; }
         if (ctl.cancel) throw new Error('\ucde8\uc18c\ub428');
+        if (i === 0) { try { r.title = await getTitle(); } catch (e) { failed = true; throw e; } }
         if (!(ctl.keep && ctl.keep[i])) { var fx = await fixHan(r.lines.concat(i === 0 ? [r.title] : []), ch.id, gl); r.lines = fx.slice(0, r.lines.length); if (i === 0) r.title = fx[fx.length - 1]; }
         if (i === 0) title = r.title;
         res[i] = r.lines;
@@ -2310,10 +2323,10 @@
     item.cont = !!((ch.part && ch.part[0] > 1) || (prevIt && prevIt.ch.title && prevIt.ch.title === ch.title));
     if (item.cont) sec.classList.add('cpart');
     setTitle(item, ch.title);
-    // \uc6d0\ubb38\uc744 \ub369\uc5b4\ub9ac\ubcc4\ub85c \ubbf8\ub9ac \uae54\uc544\ub460 (\uccab \ub369\uc5b4\ub9ac\uc758 \uccab \uc904\uc740 \uc81c\ubaa9\uc774\ub77c \uc81c\uc678)
-    var grps = item.chunks.map(function (lines, ci) {
+    // \uc6d0\ubb38\uc744 \ub369\uc5b4\ub9ac\ubcc4\ub85c \ubbf8\ub9ac \uae54\uc544\ub460
+    var grps = (item.chunks.length ? item.chunks : [[]]).map(function (lines) { // \uc6d0\ubb38\uc744 \ubabb \uc77d\uc740 \ud654\ub3c4 \ubc88\uc5ed\ud574 \ub454 \uac83\uc744 \ub123\uc744 \uc790\ub9ac\ub294 \ud558\ub098 \ub460
       var g = el('div', 'grp');
-      (ci === 0 ? lines.slice(1) : lines).forEach(function (l) { g.appendChild(el('p', 'src', l)); });
+      lines.forEach(function (l) { g.appendChild(el('p', 'src', l)); });
       sec.appendChild(g); return g;
     });
     var oi = old ? chapters.indexOf(old) : -1;
@@ -2377,7 +2390,7 @@
         Object.keys(pend0).forEach(function (k) {
           var c = +k, tx = pend0[k], g = grps[c]; delete pend0[k];
           if (gi[c] || !g) return;
-          var src = c === 0 ? item.chunks[0].slice(1) : item.chunks[c];
+          var src = item.chunks[c];
           if (tx == null) { g.innerHTML = ''; src.forEach(function (l) { g.appendChild(el('p', 'src', l)); }); return; }
           var ls = tx.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
           ls = ls.filter(function (l) { return !NAMES_LINE.test(l); });

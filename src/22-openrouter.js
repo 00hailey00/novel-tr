@@ -102,7 +102,7 @@
         last = e;
         if (/^(LIMIT|POLICY|MAX_TOKENS)|번역 결과 없음|설정이 필요|API (400|401|402|403|404)/.test(e.message)) throw e;
         if (/API 429/.test(e.message) && bud) bud.n++; // 몰려서 거절된 요청은 요금이 없어서 상한에서 빼지 않음
-        if (/API (408|429|500|502|503|504)/.test(e.message) && t < 2) { say(/429/.test(e.message) ? '요청이 몰려 잠시 기다리는 중' : whyShort(e) + ', 잠시 뒤 다시'); await sleep(4000 * (t + 1)); continue; }
+        if (/API (408|429|500|502|503|504)/.test(e.message) && t < 2) { say(/429/.test(e.message) ? '요청이 몰려 잠시 기다리는 중' : whyShort(e) + ', 잠시 뒤 다시'); await sleep(4000 * (t + 1) + (/429/.test(e.message) ? Math.random() * 3000 : 0)); continue; } // 429는 동시에 거절된 요청끼리 또 몰리지 않게 조금씩 다르게 기다림
         if (/시간 초과|네트워크/.test(e.message) && t < 1) { say('응답이 늦어 다시 요청'); await sleep(1500); continue; }
         throw e;
       }

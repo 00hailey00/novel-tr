@@ -192,10 +192,10 @@
     item.cont = !!((ch.part && ch.part[0] > 1) || (prevIt && prevIt.ch.title && prevIt.ch.title === ch.title));
     if (item.cont) sec.classList.add('cpart');
     setTitle(item, ch.title);
-    // 원문을 덩어리별로 미리 깔아둠 (첫 덩어리의 첫 줄은 제목이라 제외)
-    var grps = item.chunks.map(function (lines, ci) {
+    // 원문을 덩어리별로 미리 깔아둠
+    var grps = (item.chunks.length ? item.chunks : [[]]).map(function (lines) { // 원문을 못 읽은 화도 번역해 둔 것을 넣을 자리는 하나 둠
       var g = el('div', 'grp');
-      (ci === 0 ? lines.slice(1) : lines).forEach(function (l) { g.appendChild(el('p', 'src', l)); });
+      lines.forEach(function (l) { g.appendChild(el('p', 'src', l)); });
       sec.appendChild(g); return g;
     });
     var oi = old ? chapters.indexOf(old) : -1;
@@ -259,7 +259,7 @@
         Object.keys(pend0).forEach(function (k) {
           var c = +k, tx = pend0[k], g = grps[c]; delete pend0[k];
           if (gi[c] || !g) return;
-          var src = c === 0 ? item.chunks[0].slice(1) : item.chunks[c];
+          var src = item.chunks[c];
           if (tx == null) { g.innerHTML = ''; src.forEach(function (l) { g.appendChild(el('p', 'src', l)); }); return; }
           var ls = tx.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
           ls = ls.filter(function (l) { return !NAMES_LINE.test(l); });
