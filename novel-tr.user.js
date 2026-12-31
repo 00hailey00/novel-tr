@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         소설 번역 뷰어
 // @namespace    https://github.com/00hailey00/novel-tr
-// @version      2.5.9
+// @version      2.5.10
 // @description  중국어와 영어 웹소설을 OpenRouter로 번역해 깔끔한 읽기 화면으로 보여줘요
 // @match        *://*/*
 // @match        https://00hailey00.github.io/novel-tr/settings.html*
@@ -168,22 +168,50 @@
     }
     return out;
   }
+  // \ubb38\ub2e8 \uad6c\ubd84 \uc5c6\uc774 \ud55c \ub369\uc5b4\ub9ac\ub85c \ubd99\uc5b4 \uc788\ub294 \ubcf8\ubb38: \ubb38\uc7a5 \ub05d\uc5d0\uc11c \ub098\ub220 \uc801\ub2f9\ud55c \uae38\uc774\uc758 \ubb38\ub2e8\uc73c\ub85c (\ud55c \uc904\ub85c \ubcf4\ub0b4\uba74 \ubaa8\ub378\uc774 \ubb38\ub2e8\uc744 \ub9c8\uc74c\ub300\ub85c \ub098\ub204\uace0 \uc9c0\uc5b4\ub0b4\uae30 \uc26c\uc6c0)
+  function splitLong(L) {
+    var out = [];
+    L.forEach(function (l) {
+      var en = langOf(l) === 'en', max = en ? 2500 : 600, cut = en ? 800 : 220;
+      if (l.length <= max) { out.push(l); return; }
+      var ss = l.match(en ? /[^.!?]+[.!?]+["'\u201d\u2019)]*\s*|[^.!?]+$/g : /[^\u3002\uff01\uff1f!?]+[\u3002\uff01\uff1f!?\u2026]+[\u300d\u300f\u201d\u2019\uff09)]*|[^\u3002\uff01\uff1f!?]+$/g) || [l], cur = '';
+      ss.forEach(function (x) { if (cur && cur.length + x.length > cut) { out.push(cur.trim()); cur = ''; } cur += x; });
+      if (cur.trim()) out.push(cur.trim());
+    });
+    return out;
+  }
   function lines(el) {
-    var L = lines0(el); return unreverse(L, L.vo);
+    var L = lines0(el);
+    // \ud654\uba74\uc5d0 \uae00\uc774 \ub9ce\uc740\ub370 \uac70\uc758 \ubabb \uc77d\uc5c8\uc73c\uba74(\uc228\uae40 \ud310\ub2e8\uc774 \uc9c0\ub098\ucce4\uac70\ub098 \ud2b9\uc774\ud55c \uad6c\uc870) \ud654\uba74\uc5d0 \uadf8\ub824\uc9c4 \uae00\uc790 \uadf8\ub300\ub85c
+    if (L.length < 3 && el.ownerDocument && el.ownerDocument.defaultView && typeof el.innerText === 'string') {
+      var it = el.innerText.split(/\n+/).map(function (x) { return enAdCut(x.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').trim()); }).filter(function (x) { return /[^\s\p{P}\p{S}]/u.test(x) && !adLine(x); });
+      if (hanLen(it.join('')) > hanLen(L.join('')) * 2 + 100) L = it;
+    }
+    return splitLong(unreverse(L, L.vo));
   }
   function lines0(el) {
     visualOrder(el);
     // \uc2e4\uc81c \ud654\uba74\uc5d0\uc11c \uc228\uaca8\uc9c4 \uc694\uc18c\ub294 \ube7c\uace0 \ubcf5\uc0ac (\uc0ac\uc774\ud2b8\uac00 \ub07c\uc6cc \ub123\uc740 \uac00\uc9dc \uae00\uc790 \ubc29\uc9c0)
-    var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [];
+    var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [], mute = [];
     if (win && win.getComputedStyle) {
-      [].forEach.call(el.querySelectorAll('*'), function (x) {
-        try { var cs = win.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.fontSize) === 0) hid.push(x); } catch (e) { }
+      [el].concat([].slice.call(el.querySelectorAll('*'))).forEach(function (x) {
+        try { var cs = win.getComputedStyle(x); if (cs.display === 'none') hid.push(x); else if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) === 0) mute.push(x); } catch (e) { }
       });
     }
     hid.forEach(function (x) { x.setAttribute('data-nvhid', '1'); });
+    mute.forEach(function (x) { x.setAttribute('data-nvmute', '1'); });
     var c = el.cloneNode(true);
     hid.forEach(function (x) { x.removeAttribute('data-nvhid'); });
-    c.querySelectorAll('[data-nvhid],[hidden],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="font-size:0"]').forEach(function (x) { x.remove(); });
+    mute.forEach(function (x) { x.removeAttribute('data-nvmute'); });
+    c.querySelectorAll('[data-nvhid],[hidden],[style*="display:none"],[style*="display: none"]').forEach(function (x) { x.remove(); });
+    // \uae00\uc790 \ud06c\uae30 0, \uc548 \ubcf4\uc774\uac8c \ud55c \uc694\uc18c\ub294 \uadf8 \uc694\uc18c\uc5d0 \ubc14\ub85c \ub4e0 \uae00\uc790\ub9cc \ube8c: \ubd80\ubaa8\ub97c 0\uc73c\ub85c \ub450\uace0 \ubb38\ub2e8\ub9c8\ub2e4 \ud06c\uae30\ub97c \ub2e4\uc2dc \uc8fc\ub294 \uc0ac\uc774\ud2b8\ub294 \ubb38\ub2e8\uc774 \uc0b4\uc544\uc57c \ud568
+    if (!win || !win.getComputedStyle) (function walk(e, z) {
+      var st = (e.getAttribute && e.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase(), m = st.match(/font-size:([\d.]+)/), v = st.match(/visibility:(hidden|visible)/);
+      if (m) z.f = parseFloat(m[1]) === 0; if (v) z.v = v[1] === 'hidden';
+      if (z.f || z.v) e.setAttribute('data-nvmute', '1');
+      [].forEach.call(e.children, function (k) { walk(k, { f: z.f, v: z.v }); });
+    })(c, { f: false, v: false });
+    c.querySelectorAll('[data-nvmute]').forEach(function (x) { [].slice.call(x.childNodes).forEach(function (t) { if (t.nodeType === 3) t.remove(); }); });
     var ord = [].filter.call(c.children, function (k) { return k.hasAttribute('data-nvo'); });
     if (ord.length > 3) ord.sort(function (a, b) { return a.getAttribute('data-nvo') - b.getAttribute('data-nvo'); }).forEach(function (k) { c.appendChild(k); });
     c.querySelectorAll('script,style,a,button,ins,iframe,noscript,h1').forEach(function (x) { x.remove(); });

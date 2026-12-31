@@ -97,22 +97,50 @@
     }
     return out;
   }
+  // 문단 구분 없이 한 덩어리로 붙어 있는 본문: 문장 끝에서 나눠 적당한 길이의 문단으로 (한 줄로 보내면 모델이 문단을 마음대로 나누고 지어내기 쉬움)
+  function splitLong(L) {
+    var out = [];
+    L.forEach(function (l) {
+      var en = langOf(l) === 'en', max = en ? 2500 : 600, cut = en ? 800 : 220;
+      if (l.length <= max) { out.push(l); return; }
+      var ss = l.match(en ? /[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g : /[^。！？!?]+[。！？!?…]+[」』”’）)]*|[^。！？!?]+$/g) || [l], cur = '';
+      ss.forEach(function (x) { if (cur && cur.length + x.length > cut) { out.push(cur.trim()); cur = ''; } cur += x; });
+      if (cur.trim()) out.push(cur.trim());
+    });
+    return out;
+  }
   function lines(el) {
-    var L = lines0(el); return unreverse(L, L.vo);
+    var L = lines0(el);
+    // 화면에 글이 많은데 거의 못 읽었으면(숨김 판단이 지나쳤거나 특이한 구조) 화면에 그려진 글자 그대로
+    if (L.length < 3 && el.ownerDocument && el.ownerDocument.defaultView && typeof el.innerText === 'string') {
+      var it = el.innerText.split(/\n+/).map(function (x) { return enAdCut(x.replace(/[\u200b-\u200f\u2060\ufeff\u00ad]/g, '').trim()); }).filter(function (x) { return /[^\s\p{P}\p{S}]/u.test(x) && !adLine(x); });
+      if (hanLen(it.join('')) > hanLen(L.join('')) * 2 + 100) L = it;
+    }
+    return splitLong(unreverse(L, L.vo));
   }
   function lines0(el) {
     visualOrder(el);
     // 실제 화면에서 숨겨진 요소는 빼고 복사 (사이트가 끼워 넣은 가짜 글자 방지)
-    var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [];
+    var win = el.ownerDocument && el.ownerDocument.defaultView, hid = [], mute = [];
     if (win && win.getComputedStyle) {
-      [].forEach.call(el.querySelectorAll('*'), function (x) {
-        try { var cs = win.getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.fontSize) === 0) hid.push(x); } catch (e) { }
+      [el].concat([].slice.call(el.querySelectorAll('*'))).forEach(function (x) {
+        try { var cs = win.getComputedStyle(x); if (cs.display === 'none') hid.push(x); else if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) === 0) mute.push(x); } catch (e) { }
       });
     }
     hid.forEach(function (x) { x.setAttribute('data-nvhid', '1'); });
+    mute.forEach(function (x) { x.setAttribute('data-nvmute', '1'); });
     var c = el.cloneNode(true);
     hid.forEach(function (x) { x.removeAttribute('data-nvhid'); });
-    c.querySelectorAll('[data-nvhid],[hidden],[style*="display:none"],[style*="display: none"],[style*="visibility:hidden"],[style*="font-size:0"]').forEach(function (x) { x.remove(); });
+    mute.forEach(function (x) { x.removeAttribute('data-nvmute'); });
+    c.querySelectorAll('[data-nvhid],[hidden],[style*="display:none"],[style*="display: none"]').forEach(function (x) { x.remove(); });
+    // 글자 크기 0, 안 보이게 한 요소는 그 요소에 바로 든 글자만 뺌: 부모를 0으로 두고 문단마다 크기를 다시 주는 사이트는 문단이 살아야 함
+    if (!win || !win.getComputedStyle) (function walk(e, z) {
+      var st = (e.getAttribute && e.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase(), m = st.match(/font-size:([\d.]+)/), v = st.match(/visibility:(hidden|visible)/);
+      if (m) z.f = parseFloat(m[1]) === 0; if (v) z.v = v[1] === 'hidden';
+      if (z.f || z.v) e.setAttribute('data-nvmute', '1');
+      [].forEach.call(e.children, function (k) { walk(k, { f: z.f, v: z.v }); });
+    })(c, { f: false, v: false });
+    c.querySelectorAll('[data-nvmute]').forEach(function (x) { [].slice.call(x.childNodes).forEach(function (t) { if (t.nodeType === 3) t.remove(); }); });
     var ord = [].filter.call(c.children, function (k) { return k.hasAttribute('data-nvo'); });
     if (ord.length > 3) ord.sort(function (a, b) { return a.getAttribute('data-nvo') - b.getAttribute('data-nvo'); }).forEach(function (k) { c.appendChild(k); });
     c.querySelectorAll('script,style,a,button,ins,iframe,noscript,h1').forEach(function (x) { x.remove(); });
