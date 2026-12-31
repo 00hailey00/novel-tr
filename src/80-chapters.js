@@ -305,11 +305,11 @@
       }
       item.failed = true; meta.textContent = '';
       var diag = /비어 있어요/.test(e.message) ? ' (찾은 원문 ' + ch.lines.length + '줄)' : ''; // 원문 글은 오류 문구에 넣지 않음
-      var em = String(e.message).replace(/^(LIMIT|POLICY):\s*/, '') + (/^LIMIT:/.test(e.message) ? ' 끝난 부분은 저장해 뒀어요. 다시 시도하면 남은 부분만 번역해요.' : '');
+      var em = String(e.message).replace(/^(LIMIT|POLICY|INVENT):\s*/, '') + (/^LIMIT:/.test(e.message) ? ' 끝난 부분은 저장해 뒀어요. 다시 시도하면 남은 부분만 번역해요.' : '');
       var er = el('div', 'er', '번역 실패: ' + em + diag); sec.insertBefore(er, sec.querySelector('.grp'));
       var row = el('div', 'endrow');
       var rb = el('button', 'btn pri', '다시 시도'); rb.dataset.act = 'retry'; rb._item = item; row.appendChild(rb);
-      if (/설정|^POLICY:|API 40[1-4]/.test(e.message)) { var sb = el('button', 'btn', '번역 설정 열기'); sb.dataset.act = 'api'; row.appendChild(sb); }
+      if (/설정|^(POLICY|INVENT):|API 40[1-4]/.test(e.message)) { var sb = el('button', 'btn', '번역 설정 열기'); sb.dataset.act = 'api'; row.appendChild(sb); }
       else if (/비어 있어요/.test(e.message)) { var ob = el('button', 'btn', '원본 페이지로 열기'); ob.dataset.act = 'openReal'; ob.dataset.u = ch.url; row.appendChild(ob); }
       sec.insertBefore(row, er.nextSibling);
       updateTail();

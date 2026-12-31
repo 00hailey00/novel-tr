@@ -1,7 +1,7 @@
   // ===================== 번역 =====================
   // 막히거나(안전 필터) 잘리면(길이 초과) 반으로 나눠 다시 시도, 끝까지 막히는 한 줄은 원문으로 표시
   var BLOCKED = /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|OTHER|MAX_TOKENS|번역 결과 없음/i;
-  var HARDSTOP = /^(LIMIT|POLICY):|설정이 필요|API 40[1-4]/; // 나눠서 다시 해도 소용없는 오류: 바로 멈춤
+  var HARDSTOP = /^(LIMIT|POLICY|INVENT):|설정이 필요|API 40[1-4]/; // 나눠서 다시 해도 소용없는 오류: 바로 멈춤
   function blockedErr(e) { var m = (e && e.message) || ''; return !HARDSTOP.test(m) && BLOCKED.test(m); }
   // 모델이 번역 대신 거절 문장을 돌려준 경우 (소설 속 대사 '죄송합니다'와 헷갈리지 않게 표현을 좁게)
   var REFUSE = /(번역|요청)[^.\n]{0,30}(수\s*없|어렵|불가|드릴\s*수\s*없)|정책|가이드라인|안전\s*기준|I\s*can(?:not|'t)\s*(help|assist|translate|provide|comply)|I'?m\s*(sorry|unable)|as an ai/i;
@@ -57,8 +57,23 @@
   async function callLines(ls, temp, say, model, onDelta, gl) {
     var wid = gl && gl.wid; if (gl && !gl.bud) gl.bud = { n: 12 }; // 문단 하나 다시 번역 같은 작은 일에도 상한
     function run(t, sys) { return callApi(ls.join('\n'), t, sys || sysPrompt(cfg() || {}, wid, ls.join('\n')), say, model, onDelta, gl && gl.bud).then(function (o) { return takeNames(o.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean), gl); }); }
+    // 번역이 아니라 지어낸 글인지: 원문에 비해 지나치게 김 (한국어 번역은 중국어 원문의 1~2.5배, 영어 원문의 0.4~1배 글자 수쯤)
+    var body = ls.filter(function (l) { return !/^\[제목\]/.test(l); }), sLen = body.join('').replace(/\s+/g, '').length, en0 = langOf(body.join(' ')) === 'en';
+    // 줄 수도 봄: 여러 문단을 넣었는데 한두 줄의 긴 글로 오거나, 훨씬 많은 줄로 오면 지어낸 것
+    function tooLong(o) {
+      var ob = o.filter(function (l) { return !/^\[(제목|인명)\]/.test(l); }), oLen = ob.join('').replace(/\s+/g, '').length;
+      if (oLen > (en0 ? sLen * 1.2 : sLen * 3) + 150) return true;
+      return body.length >= 6 && (ob.length < body.length * 0.4 || ob.length > body.length * 2 + 4);
+    }
     var out = await run(temp, null);
+    if (!body.length) out = out.filter(function (l) { return /^\[제목\]/.test(l); }).slice(0, 1); // 제목만 보냈으면 제목 한 줄만 받음
     if (looksRefusal(out, ls)) throw new Error('번역 결과 없음 (REFUSAL)');
+    if (body.length && tooLong(out)) {
+      say && say('원문보다 너무 길게 나와 다시 요청하는 중');
+      var o3 = await run(0, sysPrompt(cfg() || {}, wid, ls.join('\n')) + '\n\n중요: 지난 응답은 원문에 없는 내용을 지어냈다. 내용을 보태거나 이어 쓰지 말고, 입력된 문장만 그대로 한국어로 옮겨라.');
+      if (tooLong(o3)) throw new Error('INVENT: 모델이 번역 대신 원문에 없는 내용을 지어내서 멈췄어요. 설정에서 다른 모델로 바꿔 보세요.'); // 잘게 나눠 다시 해도 소용없어서 바로 멈춤
+      out = o3;
+    }
     if (badOutput(out, ls)) {
       say && say('번역이 이상하게 나와 다시 요청하는 중');
       var C = cfg() || {};
@@ -148,7 +163,8 @@
     var src = ['[제목] ' + ch.title].concat(ch.lines), chunks = [], cur = [], n = 0;
     var MAXC = langOf(ch.lines.slice(0, 40).join(' ')) === 'en' ? 6000 : 2000; // 영어는 같은 내용이 글자 수로 3배쯤
     src.forEach(function (l) {
-      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length) { chunks.push(cur); cur = []; n = 0; }
+      // 제목 줄만 따로 한 덩어리가 되지 않게 (첫 문단이 길면 예전엔 제목만 보내져서, 모델이 제목을 보고 이야기를 지어냄)
+      if (n + l.length > (chunks.length ? MAXC : MAXC / 2) && cur.length && !(chunks.length === 0 && cur.length === 1)) { chunks.push(cur); cur = []; n = 0; }
       cur.push(l); n += l.length + 1;
     });
     if (cur.length) chunks.push(cur);
