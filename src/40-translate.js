@@ -56,7 +56,9 @@
   }
   async function callLines(ls, temp, say, model, onDelta, gl) {
     var wid = gl && gl.wid; if (gl && !gl.bud) gl.bud = { n: 12 }; // 문단 하나 다시 번역 같은 작은 일에도 상한
-    function run(t, sys) { return callApi(ls.join('\n'), t, sys || sysPrompt(cfg() || {}, wid, ls.join('\n')), say, model, onDelta, gl && gl.bud).then(function (o) { return takeNames(o.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean), gl); }); }
+    // 제목 줄을 안 보냈는데 모델이 첫 문단에 '[제목]'을 붙여 오면 그건 본문 문단 (제목으로 빼면 그 문단이 사라지고 제목 자리에 본문이 뜸)
+    var hasT = ls.some(function (l) { return /^\[제목\]/.test(l); });
+    function run(t, sys) { return callApi(ls.join('\n'), t, sys || sysPrompt(cfg() || {}, wid, ls.join('\n')), say, model, onDelta, gl && gl.bud).then(function (o) { return takeNames(o.split(/\n+/).map(function (x) { x = x.trim(); return hasT ? x : x.replace(/^\[제목\]\s*/, ''); }).filter(Boolean), gl); }); }
     // 번역이 아니라 지어낸 글인지: 원문에 비해 지나치게 김 (한국어 번역은 중국어 원문의 1~2.5배, 영어 원문의 0.4~1배 글자 수쯤)
     var body = ls.filter(function (l) { return !/^\[제목\]/.test(l); }), sLen = body.join('').replace(/\s+/g, '').length, en0 = langOf(body.join(' ')) === 'en';
     // 줄 수도 봄: 여러 문단을 넣었는데 한두 줄의 긴 글로 오거나, 훨씬 많은 줄로 오면 지어낸 것

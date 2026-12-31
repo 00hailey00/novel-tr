@@ -263,7 +263,7 @@
           if (tx == null) { g.innerHTML = ''; src.forEach(function (l) { g.appendChild(el('p', 'src', l)); }); return; }
           var ls = tx.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
           ls = ls.filter(function (l) { return !NAMES_LINE.test(l); });
-          ls = ls.filter(function (l) { var m = l.match(/^\[제목\]\s*(.*)$/); if (m && c === 0 && m[1]) setTitle(item, m[1]); return !m; });
+          ls = ls.map(function (l) { return l.replace(/^\[제목\]\s*/, ''); }).filter(Boolean); // 본문만 보내니 '[제목]'이 붙어 와도 본문 (제목은 따로 번역)
           g.innerHTML = '';
           ls.forEach(function (l) { g.appendChild(trP('tr live', l)); });
           src.slice(ls.length).forEach(function (l) { g.appendChild(el('p', 'src', l)); });
