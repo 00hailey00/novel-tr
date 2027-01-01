@@ -208,8 +208,8 @@
     if (!S) { toast('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요'); return; }
     var r = locate(S.lines, S.sib, p), cur = S.lines.slice(r.a, r.b).join('\n'), prev = S.lines[r.a - 1] || '', next = S.lines[r.b] || '';
     var C = cfg() || {}, win = [prev, cur, next].join('\n');
-    var sys = '너는 ' + (langOf(cur) === 'en' ? '영어' : '중국어') + ' 웹소설 번역가다. [이 문단 원문]만 정확하고 자연스러운 한국어 소설 문체로 번역한다. [앞 원문]과 [뒤 원문]은 흐름을 알려 주려고 준 것이니 번역하지 않는다. [지금 번역]은 사용자가 어색하다고 다시 번역해 달라고 한 것이니, 같은 문장을 그대로 내지 말고 어색한 낱말과 어순을 고쳐 한국어 독자가 자연스럽게 읽히게 쓴다. 한자를 소리만 옮긴 어색한 말(예: 哀家→애가)은 뜻이 통하는 우리말 호칭으로 바꾼다(용어집에 있는 말은 용어집대로). 내용이 틀렸을 수도 있으니 원문을 기준으로 한다. 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
-      (glossText(C, win) ? '\n\n다음 용어집을 반드시 따른다:\n' + glossText(C, win) : '') + (namesText(it.ch.id, win) ? '\n\n인물 이름 표기(반드시 이대로):\n' + namesText(it.ch.id, win) : '');
+    var sys = '너는 ' + (langOf(cur) === 'en' ? '영어' : '중국어') + ' 웹소설 번역가다. [이 문단 원문]만 정확하고 자연스러운 한국어 소설 문체로 번역한다. [앞 원문]과 [뒤 원문]은 흐름을 알려 주려고 준 것이니 번역하지 않는다. [지금 번역]은 사용자가 어색하다고 다시 번역해 달라고 한 것이니, 같은 문장을 그대로 내지 말고 어색한 낱말과 어순을 고쳐 한국어 독자가 자연스럽게 읽히게 쓴다. 내용이 틀렸을 수도 있으니 원문을 기준으로 한다. 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
+      (glossText(C, win) ? '\n\n다음 용어집을 반드시 따른다. 용어집의 번역어는 적힌 그대로 쓰고 줄이거나 잘라 쓰지 않는다. 번역어가 "가", "이"로 끝나도 그것은 조사가 아니라 낱말의 일부이니 조사는 그 뒤에 붙인다(예: 哀家=애가 → "애가는", "애가와 함께". "애와 함께"처럼 쓰지 않는다).\n' + glossText(C, win) : '') + (namesText(it.ch.id, win) ? '\n\n인물 이름 표기(반드시 이대로):\n' + namesText(it.ch.id, win) : '');
     var prompt = (prev ? '[앞 원문]\n' + prev + '\n\n' : '') + '[이 문단 원문]\n' + cur + (next ? '\n\n[뒤 원문]\n' + next : '') + '\n\n[지금 번역]\n' + p.textContent;
     var sibs = [].slice.call(it.sec.querySelectorAll('p.tr')), k = sibs.indexOf(p), near = [sibs[k - 1], sibs[k + 1]].filter(Boolean).map(function (x) { return x.textContent; });
     p.classList.add('busy');
