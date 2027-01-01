@@ -7,12 +7,12 @@ const S = i => '王浩看著測試器說了第' + i + '個數字，心裡很緊�
 (async () => {
   const { b, ctx } = await L.setup({});
   await ctx.route(/\/rt\/c1\.html/, r => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<html><head><meta charset="utf-8"><title>第1章</title></head><body><h1>第1章</h1><div id="content">' + Array.from({ length: 10 }, (_, i) => '<p>' + S(i) + '</p>').join('') + '</div></body></html>' }));
-  let mode = 'ok', retrPrompt = '';
+  let mode = 'ok', retrPrompt = '', retrN = 0;
   await ctx.route(/openrouter\.ai\/api\/v1\/chat\/completions/, r => {
     const j = JSON.parse(r.request().postData()), sys = j.messages[0].content, u = j.messages[1].content;
     let out;
     if (/의 제목을 자연스러운/.test(sys)) out = '제1화';
-    else if (/\[이 문단 원문\]만/.test(sys)) { retrPrompt = u; const n = +u.match(/\[이 문단 원문\]\n[^\n]*?第(\d+)個/)[1]; out = K(mode === 'dup' ? n + 1 : n) + (mode === 'dup' ? '' : ' 다시'); }
+    else if (/\[이 문단 원문\]만/.test(sys)) { retrPrompt = u; const n = +u.match(/\[이 문단 원문\]\n[^\n]*?第(\d+)個/)[1]; out = mode === 'same' ? (j.temperature < 1 ? (u.match(/\[지금 번역\]\n([^\n]*)/) || [])[1] : '처음부터 다르게 고쳐 쓴 ' + K(n)) : mode === 'stuck' ? (u.match(/\[지금 번역\]\n([^\n]*)/) || [])[1] : K(mode === 'dup' ? n + 1 : n) + (mode === 'dup' ? '' : ' 다시'); retrN++; }
     else out = u.split('\n').map(l => { const n = +(l.match(/第(\d+)個/) || [0, 0])[1]; return n === 4 ? '이상한 번역 문단' : K(n); }).join('\n');
     r.fulfill({ status: 200, contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: out }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n' });
   });
@@ -28,5 +28,9 @@ const S = i => '王浩看著測試器說了第' + i + '個數字，心裡很緊�
   mode = 'ok'; ps = await retr();
   console.log('sends only this source:', /\[이 문단 원문\]\n[^\n]*第4個/.test(retrPrompt), '| prev/next given', /\[앞 원문\]\n[^\n]*第3個/.test(retrPrompt) && /\[뒤 원문\]\n[^\n]*第5個/.test(retrPrompt), '| whole chunk sent', /第8個/.test(retrPrompt));
   console.log('after:', ps[4], '| duplicates', ps.length - new Set(ps).size, '| toast', await R.locator('.toast').textContent());
+  mode = 'same'; retrN = 0; ps = await retr();
+  console.log('model repeats once: requests', retrN, '| after', ps[4]);
+  mode = 'stuck'; retrN = 0; ps = await retr();
+  console.log('model always repeats: requests', retrN, '| toast', await R.locator('.toast').textContent());
   await b.close();
 })();

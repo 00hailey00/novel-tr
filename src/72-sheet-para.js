@@ -208,7 +208,7 @@
     if (!S) { toast('원문을 다시 불러와야 해요. 화를 다시 연 뒤 해 주세요'); return; }
     var r = locate(S.lines, S.sib, p), cur = S.lines.slice(r.a, r.b).join('\n'), prev = S.lines[r.a - 1] || '', next = S.lines[r.b] || '';
     var C = cfg() || {}, win = [prev, cur, next].join('\n');
-    var sys = '너는 ' + (langOf(cur) === 'en' ? '영어' : '중국어') + ' 웹소설 번역가다. [이 문단 원문]만 정확하고 자연스러운 한국어 소설 문체로 번역한다. [앞 원문]과 [뒤 원문]은 흐름을 알려 주려고 준 것이니 번역하지 않는다. [지금 번역]은 고칠 대상일 뿐 내용이 틀렸을 수 있다. 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
+    var sys = '너는 ' + (langOf(cur) === 'en' ? '영어' : '중국어') + ' 웹소설 번역가다. [이 문단 원문]만 정확하고 자연스러운 한국어 소설 문체로 번역한다. [앞 원문]과 [뒤 원문]은 흐름을 알려 주려고 준 것이니 번역하지 않는다. [지금 번역]은 사용자가 어색하다고 다시 번역해 달라고 한 것이니, 같은 문장을 그대로 내지 말고 어색한 낱말과 어순을 고쳐 한국어 독자가 자연스럽게 읽히게 쓴다. 한자를 소리만 옮긴 어색한 말(예: 哀家→애가)은 뜻이 통하는 우리말 호칭으로 바꾼다(용어집에 있는 말은 용어집대로). 내용이 틀렸을 수도 있으니 원문을 기준으로 한다. 번역한 문단 하나만 출력하고 설명은 붙이지 않는다.' +
       (glossText(C, win) ? '\n\n다음 용어집을 반드시 따른다:\n' + glossText(C, win) : '') + (namesText(it.ch.id, win) ? '\n\n인물 이름 표기(반드시 이대로):\n' + namesText(it.ch.id, win) : '');
     var prompt = (prev ? '[앞 원문]\n' + prev + '\n\n' : '') + '[이 문단 원문]\n' + cur + (next ? '\n\n[뒤 원문]\n' + next : '') + '\n\n[지금 번역]\n' + p.textContent;
     var sibs = [].slice.call(it.sec.querySelectorAll('p.tr')), k = sibs.indexOf(p), near = [sibs[k - 1], sibs[k + 1]].filter(Boolean).map(function (x) { return x.textContent; });
@@ -217,6 +217,11 @@
       var out = '', how = '';
       try {
         out = scrubAll((await callApi(prompt, 0.7, sys, null, null, null, { n: 2 })).split(/\n+/)).join(' ');
+        if (out && simKo(out, p.textContent) > 0.85) { // 거의 그대로 냈으면 한 번만 더, 표현을 바꾸라고
+          var o2 = scrubAll((await callApi(prompt, 1, sys + '\n\n중요: 방금 [지금 번역]과 거의 같은 문장을 냈다. 원문 뜻은 지키되 낱말과 문장 구성을 바꿔 더 자연스럽게 다시 써라.', null, null, null, { n: 1 })).split(/\n+/)).join(' ');
+          if (o2) out = o2;
+          if (simKo(out, p.textContent) > 0.85) throw new Error('모델이 거의 같은 번역만 내요. \'원문 보고 용어 추가\'로 어색한 말의 번역을 정해 주세요');
+        }
         if (!out) throw new Error('번역 결과 없음 (거절 문구만 나옴)');
       } catch (e1) { // 막히면(SAFETY 등) 이 문단의 원문만 골라 문장·구절로 쪼개 번역
         if (!blockedErr(e1)) throw e1;
